@@ -43,7 +43,7 @@ Work runs through five stages — design discussion, implementation, verificatio
 | Flash a board, including one whose BSP is unknown (read IDCODE/UID through the probe to identify the chip first) | references/testing-and-acceptance.md, section "On-board acceptance" |
 | Race conditions, ISR/thread handoff, or `FULL`/`EMPTY` behavior | references/coding-conventions.md, section "Interrupt and thread rules" |
 | Changing a public interface or core behavior | references/public-interface-checklist.md |
-| Writing code, drivers, or style fixes | references/coding-conventions.md |
+| Writing code, drivers, style fixes, or LibXR architecture and dependency changes | references/coding-conventions.md |
 | Testing and acceptance evidence, the evidence ladder, model checking | references/testing-and-acceptance.md, sections "Evidence levels", "Formal verification and model checking" |
 | Debugging a failure, organizing tools and scripts, cleaning up the environment | references/workflow.md, sections "Debug workflow", "Tools and scripts", "Environment cleanup" |
 | Reporting delivery status, changing GitHub state | references/branches-and-releases.md, sections "Changing GitHub state", "Delivery states" |

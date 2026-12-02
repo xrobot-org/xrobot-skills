@@ -123,6 +123,8 @@ Compiler-portability surface: the compatibility macros in `src/core/libxr_def.hp
 
 ## Code style
 
+Before changing LibXR dependencies, public interfaces, transaction state, or MCU build options, read the [LibXR architecture rules](https://xrobot.work/docs/con_guide/architecture).
+
 - `PascalCase` for types, classes, structs, enum types, and member functions; `snake_case` for locals, parameters, and data members, with a trailing `_` on data members; uppercase for macros, error codes, log macros, and enum values.
 - Allman braces, two-space indent, access specifiers at the left edge; keep the repository's existing `using`/`typedef` boundaries.
 - `#pragma once`; a `.cpp` includes its matching header first; reorder includes only when the task or the formatter requires it.
