@@ -27,6 +27,8 @@ Keep a conclusion within the strongest completed level and cite that level; a st
 
 ## Formal verification and model checking
 
+For concurrency, state-machine, and firmware-link changes, use the affected-path checks in the [LibXR testing guide](https://xrobot.work/docs/con_guide/con-guide-testing).
+
 Levels 4 and 5 follow these rules:
 
 - Write the specification independently from the implementation's guards.
