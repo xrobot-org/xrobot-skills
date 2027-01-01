@@ -7,6 +7,8 @@ as a set, and the tag of this repository tracks that set.
 
 ## Unreleased
 
+- Both skills: align the references and examples with LibXR 2.0.2, XRobot 1.0.2, CodeGenerator 6.0.2, and the VS Code extension 2.0.2. Update async I/O and synchronous adapters, host-test commands, generator internals, and the shared STM32, MSPM0, and HPM BSP workflows.
+
 - `xrobot-contrib`: link LibXR architecture and verification tasks to the contribution guide.
 - `xrobot-contrib`: module-development.md defines the PascalCase naming contract for a Module's local directory, primary header and public class, and documents parser verification after a rename.
 - `xrobot-contrib`: testing-and-acceptance.md carries one eight-level evidence ladder (static inspection through release acceptance) plus test-coverage and formal-verification rules; workflow.md gains the debug workflow, tool and script organization, environment cleanup, reusable-material and task-closing rules; branches-and-releases.md gains the GitHub state-change preflight and verification list and the delivery-state chain; coding-conventions.md gains Doxyfile settings, documentation scope rules and the bounded-parts order for explaining complex architecture.

@@ -73,7 +73,7 @@ depends: []
 
 (excerpt.)
 
-The manifest has three keys; XRobot 1.0.1 reads MANIFEST V2 blocks only:
+The manifest has three keys; XRobot 1.0.2 reads MANIFEST V2 blocks only:
 
 - `module_description` — one line describing the module. The established convention is Chinese and English on a single line, separated by ` / `.
 - `depends` — a list of Module requests, written exactly like the entries of a BSP's `Modules/modules.yaml`: `owner/Repo@ref`, or a mapping `{id, ref, context_ref}`. A module that only uses LibXR declares `depends: []`, as BlinkLED does. A module that builds on other modules lists them:
@@ -283,7 +283,7 @@ XRobot's generation model constructs the application statically, and the module 
 A BSP fixes the XRobot tool in the first line of `Modules/modules.yaml`:
 
 ```yaml
-xrobot: 1.0.1
+xrobot: 1.0.2
 modules:
 - xrobot-org/BlinkLED@same-or-dev
 ```

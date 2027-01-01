@@ -2,7 +2,7 @@ When to read this: developing the XRobot CLI tool or the XRobot VS Code extensio
 
 # XRobot tool and VS Code extension development
 
-Versions: XRobot `v1.0.1` (https://github.com/xrobot-org/XRobot) and extension `v2.0.1` (https://github.com/xrobot-org/xrobot-vscode-extension, extension id `XRobot.xrobot`). Re-check commands against the tag in use.
+Versions: XRobot `v1.0.2` (https://github.com/xrobot-org/XRobot) and extension `v2.0.2` (https://github.com/xrobot-org/xrobot-vscode-extension, extension id `XRobot.xrobot`). Re-check commands against the tag in use.
 
 ## XRobot tool
 

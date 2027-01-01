@@ -1,4 +1,4 @@
-When to read this: Use when writing application code on top of LibXR (v2.0.1) and choosing among its core facilities: Topic, Event, RamFS, Terminal, Database, Logger, Thread, Timer, read/write calls, assertions, and PowerManager.
+When to read this: Use when writing application code on top of LibXR (v2.0.2) and choosing among its core facilities: Topic, Event, RamFS, Terminal, Database, Logger, Thread, Timer, read/write calls, assertions, and PowerManager.
 
 # LibXR core facilities
 
@@ -113,7 +113,7 @@ worker.Create<LibXR::Semaphore*>(
     "rx", 512, LibXR::Thread::Priority::HIGH);
 ```
 
-`GetList` creates the list when the event carries none and runs outside the interrupt, which is why the handle is captured during initialization and only used afterwards. `PostFromCallback(in_isr)` is the interrupt-side post; `Wait(timeout)` answers `ErrorCode::OK` for a post and `ErrorCode::TIMEOUT` when the timeout expires, so the loop keeps a re-arm point instead of stopping forever on a post that never comes. A single peripheral transfer needs no event of its own — `Operation(Semaphore&, timeout)` waits on the same semaphore through the driver's `BLOCK` completion (see the next section).
+`GetList` creates the list when the event carries none and runs outside the interrupt, which is why the handle is captured during initialization and only used afterwards. `PostFromCallback(in_isr)` is the interrupt-side post; `Wait(timeout)` answers `ErrorCode::OK` for a post and `ErrorCode::TIMEOUT` when the timeout expires, so the loop keeps a re-arm point instead of stopping forever on a post that never comes. A thread can use `MakeSync` to await an individual peripheral operation.
 
 Reference: [Middleware: Event](https://xrobot.work/docs/basic_coding/middleware/event).
 
@@ -191,8 +191,8 @@ Reference:
 
 The working set for application code:
 
-- An interrupt hands data off and returns. Non-blocking exchanges run there: `LatestSnapshot::Store`, `SlotPool` `Put`/`Get`, `Event::ActiveFromCallback`, `Topic::PublishFromCallback`, and driver `Read`/`Write` calls with `CALLBACK` or `NONE` completion.
-- Waiting happens in threads. `BLOCK` completion on ReadPort/WritePort runs in thread context only; an interrupt keeps to non-blocking calls and skips loop retries and mutexes.
+- An interrupt hands data off and returns. Non-blocking exchanges run there: `LatestSnapshot::Store`, `SlotPool` `Put`/`Get`, `Event::ActiveFromCallback`, `Topic::PublishFromCallback`, and driver `Read`/`Write` calls with the captured `in_isr` context, with or without a completion callback.
+- Waiting happens in threads. `MakeSync` runs in thread context only; an interrupt keeps to non-blocking calls and skips loop retries and mutexes.
 - An `MPMCQueue` shared with an interrupt reports transient `FULL`/`EMPTY` while a preempted operation is mid-handover (details in [containers.md](containers.md)).
 - Callbacks reached through the `*FromCallback` entry points receive the `in_isr` flag; the same body serves both contexts.
 - Critical sections stay short and local: registers and atomics inside, callbacks and queue or transfer operations outside.
@@ -205,22 +205,37 @@ Reference:
 
 ## Blocking, timeout, and completion for read/write calls
 
-Driver I/O such as `UART`, `SPI`, and `I2C` goes through ReadPort/WritePort, and every call takes an Operation that states how completion is reported:
+UART exposes asynchronous `Read(data, done, in_isr)` and `Write(data, done, in_isr)`. `done` is an optional `Callback<ErrorCode>` and can run inline or in the context that settles the request. `Read` returns an `AsyncRequest` whose `SubmitResult()` reports admission. A pending read can be cancelled using that receipt. `Write` returns an `ErrorCode` for admission and copies accepted bytes before returning. A read holds its destination through completion, including cancellation. A zero-length read waits for a nonempty queue and leaves the bytes in place.
 
-| Operation | Construction | Behavior |
-| --- | --- | --- |
-| `CALLBACK` | `Operation(Callback&)` | completion runs the callback once, in the context that finishes the operation (the current call, a driver task, or an interrupt) |
-| `BLOCK` | `Operation(Semaphore&, timeout)` | the call waits and returns the final result or `ErrorCode::TIMEOUT`; thread context only |
-| `POLLING` | `Operation(std::atomic<OperationPollingStatus>&)` | the caller reads the atomic status (`READY`, `RUNNING`, `DONE`, `ERROR`) |
-| `NONE` | default | the request runs without a completion notification |
+`MakeSync` waits in task context. This example binds a UART read for serial use by one task, with a default deadline of 20 ms and a 100 ms override for one call:
 
-Return values describe acceptance. For a non-BLOCK call, `OK` means the request was accepted — the data is already copied into the internal queue — with completion still to come. `FULL` rejects the request without partial acceptance, `BUSY` reports a conflicting operation on the same port, a read larger than the receive queue reports `SIZE_ERR`, and an unbound port reports `NOT_SUPPORT`. A zero-length read waits for the receive queue to hold data and consumes nothing — an availability probe. When a timeout and a completion race on the same request, the timed-out call may return after the specified timeout while the late completion is drained without touching the caller's semaphore.
+```cpp
+#include <chrono>
+#include <cstdint>
+
+#include "uart.hpp"
+
+LibXR::ErrorCode ReadByte(LibXR::UART& uart, std::uint8_t& byte, bool first_byte)
+{
+  using namespace std::chrono_literals;
+  auto read = LibXR::MakeSync(uart.Read, 20ms);
+  const LibXR::RawData data{&byte, sizeof(byte)};
+  if (first_byte)
+  {
+    return read.WithTimeout(100ms, data);
+  }
+  return read(data);
+}
+```
+
+With no duration, `MakeSync` waits indefinitely. A read that times out returns after the receive path has stopped touching the destination. For a finite UART write, keep the wrapper alive through any late completion: accepted bytes can still be sent after `TIMEOUT`. UART write completion means the backend accepted the bytes at its storage boundary. It can precede transmission on the wire.
+
+`SPIDevice` and `I2CDevice` submit through shared bus slots, with buffers borrowed through physical completion. A finite `MakeSync` wait can time out while the transfer is pending. An active transfer runs to physical completion before the synchronous call returns.
 
 Reference:
 
-- [Operation model](https://xrobot.work/docs/basic_coding/core/core-op) and [IO abstraction](https://xrobot.work/docs/basic_coding/core/core-rw)
-- [IO completion semantics](https://xrobot.work/docs/adv_coding/core/adv-coding-core-rw-semantics) — port state machines in depth.
-- [BLOCK timeout and handover](https://xrobot.work/docs/adv_coding/driver/adv-coding-drv-block-timeout-semantics)
+- [IO abstraction](https://xrobot.work/docs/basic_coding/core/core-rw)
+- [IO completion semantics](https://xrobot.work/docs/adv_coding/core/adv-coding-core-rw-semantics)
 
 ## Assertions and fatal errors
 

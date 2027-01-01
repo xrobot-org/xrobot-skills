@@ -10,7 +10,7 @@ This skill serves robot developers working with XRobot and LibXR: it covers envi
 
 ## Version baseline
 
-Baseline: LibXR v2.0.1 / xrobot 1.0.1 / libxr (CodeGenerator) 6.0.1 / VS Code extension 2.0.1.
+Candidate baseline: LibXR v2.0.2 / xrobot 1.0.2 / libxr (CodeGenerator) 6.0.2 / VS Code extension 2.0.2. For released installations, use the skill from the default branch or a published tag. For candidate tests, use the Git pins in the [environment guide](references/env-setup.md).
 
 Verify the user's actual versions before relying on version-specific details: `xrobot --version`, `libxr --version`, and `pip show xrobot` / `pip show libxr`. When an installed version differs from this baseline, the `--help` output of the installed tools takes precedence: run `xrobot --help`, `libxr --help`, and the `--help` of each subcommand before quoting flags or defaults.
 

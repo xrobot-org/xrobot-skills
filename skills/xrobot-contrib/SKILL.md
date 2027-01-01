@@ -10,7 +10,7 @@ This skill serves contributors preparing code, documentation, or workflow change
 
 ## Version baseline
 
-Baseline: LibXR v2.0.1 / xrobot 1.0.1 / libxr (CodeGenerator) 6.0.1 / VS Code extension 2.0.1.
+Candidate baseline: LibXR v2.0.2 / xrobot 1.0.2 / libxr (CodeGenerator) 6.0.2 / VS Code extension 2.0.2. For released installations, use the skill from the default branch or a published tag. For candidate tests, use the Git pins in `skills/xrobot/references/env-setup.md` in the xrobot-skills repository.
 
 Check the user's environment before relying on version-specific details:
 

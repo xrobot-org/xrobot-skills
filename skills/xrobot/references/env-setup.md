@@ -2,7 +2,7 @@ When to read this: Installing the host toolchain and the xrobot/libxr Python CLI
 
 # Environment setup
 
-Version baseline: xrobot 1.0.1, libxr (CodeGenerator) 6.0.1, LibXR v2.0.1. LibXR is a C++20 library; both Python CLIs require Python 3.10 or newer. Command outputs below are examples and may differ by environment; `--help` reports the current form.
+Candidate baseline: xrobot 1.0.2, libxr (CodeGenerator) 6.0.2, LibXR v2.0.2. Use the PyPI examples after the matching packages are published. LibXR is a C++20 library; both Python CLIs require Python 3.10 or newer. Command outputs below are examples and may differ by environment; `--help` reports the current form.
 
 ## Python CLIs (every platform)
 
@@ -11,15 +11,22 @@ Two command-line tools drive the Python side of every project:
 - `xrobot` — module manager and main-function generator (PyPI package `xrobot`).
 - `libxr` — the CodeGenerator for STM32, MSPM0 and HPM projects (PyPI package `libxr`, command `libxr`).
 
-A project pins the versions it expects: the `xrobot:` line in `Modules/modules.yaml` pins XRobot, and the `generator:` line in `User/libxr_config.yaml` pins the CodeGenerator. Install exactly the pinned versions. Pick one install method per machine (pipx, pip, or a virtual environment) and stay with it.
+A project pins XRobot in `Modules/modules.yaml` (`xrobot:`) and CodeGenerator in `User/libxr_config.yaml` (`generator:`). Use the pin as a package version if it is a release number. If it is a full Git commit SHA, use that commit in a direct Git install. For example, this candidate's exact pins can be installed in a virtual environment:
+
+```sh
+python -m pip install "xrobot @ git+https://github.com/xrobot-org/XRobot.git@613211fcdf836734859b72ff4f61a81f1ac624e0" \
+  "libxr @ git+https://github.com/xrobot-org/LibXR_CppCodeGenerator.git@ca997892e7c4e19a2551cea7d92a667ac11f3ea0"
+```
+
+Pick one install method per machine (pipx, pip, or a virtual environment) and stay with it.
 
 pipx (recommended for system Pythons; see the env_setup overview for the three-way choice):
 
 ```
 python -m pip install --user pipx
 python -m pipx ensurepath
-python -m pipx install xrobot==1.0.1
-python -m pipx install libxr==6.0.1
+python -m pipx install xrobot==1.0.2
+python -m pipx install libxr==6.0.2
 ```
 
 `python -m pipx` works in the shell that ran `ensurepath`; open a fresh terminal so bare `xrobot` and `libxr` resolve from the updated PATH.
@@ -27,9 +34,9 @@ python -m pipx install libxr==6.0.1
 pip (example output, last line only; dependency entries differ per environment):
 
 ```
-$ pip install xrobot==1.0.1 libxr==6.0.1
+$ pip install xrobot==1.0.2 libxr==6.0.2
 ...
-Successfully installed ... libxr-6.0.1 ... xrobot-1.0.1
+Successfully installed ... libxr-6.0.2 ... xrobot-1.0.2
 ```
 
 On Debian/Ubuntu the system Python reports `externally-managed-environment` for plain pip installs; use pipx or a virtual environment there.
@@ -38,9 +45,9 @@ Check the installation:
 
 ```
 $ xrobot --version
-xrobot 1.0.1
+xrobot 1.0.2
 $ libxr --version
-libxr 6.0.1
+libxr 6.0.2
 ```
 
 The VS Code extension `XRobot.xrobot` drives both CLIs from the editor; the env_setup overview page lists it alongside the CLI installation: https://xrobot.work/docs/env_setup
@@ -163,7 +170,7 @@ Typical use — mount the project and run the whole flow inside the image (one-l
 
 ```
 docker run --rm -v "$PWD:/src" -w /src ghcr.io/xrobot-org/docker-image-hpm:main \
-  bash -c 'pip install xrobot==1.0.1 && xrobot setup && cmake --preset debug-flash-xip && cmake --build --preset debug-flash-xip'
+  bash -c 'pip install xrobot==1.0.2 && xrobot setup && cmake --preset debug-flash-xip && cmake --build --preset debug-flash-xip'
 ```
 
 The `xrobot`/`libxr` steps run in a plain Python container and the vendor-toolchain steps in the official image, both sharing one mounted project directory. Both arrangements work; the images remove the vendor-toolchain installation work.

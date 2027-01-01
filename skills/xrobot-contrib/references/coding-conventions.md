@@ -6,7 +6,7 @@ Reference material: [basic coding](https://xrobot.work/docs/basic_coding), [adva
 
 ## Error codes and assertion strategy
 
-`ErrorCode` (`src/core/libxr_def.hpp`) is an `int8_t`-backed enum class with `PENDING`, `OK`, `FAILED`, `INIT_ERR`, `ARG_ERR`, `STATE_ERR`, `SIZE_ERR`, `CHECK_ERR`, `NOT_SUPPORT`, `NOT_FOUND`, `NO_RESPONSE`, `NO_MEM`, `NO_BUFF`, `TIMEOUT`, `EMPTY`, `FULL`, `BUSY`, `PTR_NULL`, `OUT_OF_RANGE`. Return an error code when the caller can recover; keep normal error return paths recoverable.
+`ErrorCode` (`src/core/libxr_def.hpp`) is an `int8_t`-backed enum class with `PENDING`, `OK`, `FAILED`, `INIT_ERR`, `ARG_ERR`, `STATE_ERR`, `SIZE_ERR`, `CHECK_ERR`, `NOT_SUPPORT`, `NOT_FOUND`, `NO_RESPONSE`, `NO_MEM`, `NO_BUFF`, `TIMEOUT`, `EMPTY`, `FULL`, `BUSY`, `PTR_NULL`, `OUT_OF_RANGE`, `ABORTED`. Return an error code when the caller can recover; keep normal error return paths recoverable.
 
 Three assertion macros with different evaluation behavior:
 
@@ -33,7 +33,7 @@ Details: [ISR/thread boundary](https://xrobot.work/docs/adv_coding/core/adv-codi
 
 - No loop-retry inside an interrupt. In an ISR, drop, defer, or hand off on `FULL`/`EMPTY`: the observed state describes that instant.
 - No callbacks inside a critical section. Keep FIFO/DMA transfers, queue work, `SerializedService` handlers, and user callbacks outside the locked region; protect only the minimal register or flag update.
-- No waiting in the interrupt path. BLOCK operations are task-only; ISR calls pass `in_isr=true` and complete without blocking. Recovery flows that would block return `BUSY` from ISR context.
+- No waiting in the interrupt path. `MakeSync` is task-only; ISR calls pass `in_isr=true` and complete without blocking. Recovery flows that would block return `BUSY` from ISR context.
 - Serialize multi-context progress through the primitives in the next section instead of ad-hoc disable/enable pairs.
 
 ## Concurrency structure contracts
@@ -53,24 +53,24 @@ The plain `Queue` family (`basic_queue.hpp`) is a non-lock-free byte-ring FIFO; 
 
 ## ReadPort / WritePort semantics
 
-Full semantics: [RW semantics](https://xrobot.work/docs/adv_coding/core/adv-coding-core-rw-semantics). Headers: `src/core/rw/read_port.hpp`, `write_port.hpp`, `operation.hpp`.
+Full semantics: [RW semantics](https://xrobot.work/docs/adv_coding/core/adv-coding-core-rw-semantics). Headers include `src/core/rw/read_port.hpp`, `write_port.hpp`, `async_request.hpp`, and `make_sync.hpp`.
 
 API shape:
 
-- `port(data, op, in_isr = false)` submits a request. `op` is a `ReadOperation`/`WriteOperation` built from a `Callback&` (CALLBACK), a `Semaphore&` plus timeout (BLOCK), a `std::atomic<OperationPollingStatus>&` (POLLING), or nothing (NONE).
-- Non-BLOCK `OK` means admitted. The backend finishes each operation exactly once through its `Finish` path, possibly later; Pipe-mode writes complete at enqueue. BLOCK `OK` means completed; `TIMEOUT` means detached after the deadline, and a timed-out call returns only after progress stops touching the buffer, so it can exceed the requested timeout.
-- `OperationPollingStatus` is `uint32_t`-backed; the completing side release-stores `DONE`/`ERROR`, and the caller acquire-loads it.
+- `port(data, done, in_isr = false)` submits asynchronously with an optional `Callback<ErrorCode>`. ReadPort returns an `AsyncRequest` whose `SubmitResult()` gives admission status. WritePort returns the admission status directly.
+- `MakeSync` adapts the same operations for task-context waiting. Synchronous read cancellation settles before the output buffer can be reused. A timed-out write can stay queued, so its finite `MakeSync` wrapper must outlive late completion.
+- A completion callback can run inline or in the completing context. Keep callback targets alive through settlement and expect reentry. The Pipe write path completes on admission.
 
 Return codes:
 
-- `OK` admitted (non-BLOCK) or completed (BLOCK); `FULL` insufficient byte space or request slots, with no side effects on payload, metadata, or callbacks; `BUSY` the producer or request phase is occupied; `TIMEOUT` a timed-out BLOCK; `NOT_SUPPORT` an unbound or unsupported port; `SIZE_ERR` a positive request above queue capacity; `ARG_ERR` invalid arguments.
-- Zero-length reads act as readiness probes and accept a null address; a supported port answers them with `OK`.
+- `OK` means admission for async calls and completion for sync calls. `FULL` means a write was rejected for lack of byte space or request slots, `BUSY` means an admission phase is occupied, and `NOT_SUPPORT` means a port is unavailable. Reads above capacity report `SIZE_ERR`. Rejected requests leave payloads and callbacks untouched.
+- A zero-length read is a readiness probe. It accepts a null address, waits for a nonempty queue, and leaves bytes unconsumed.
 - Partial transfer: reads copy only when the full request is available; writes accept no partial request; Stream appends are all-or-nothing.
 
 Buffer ownership and lifetime:
 
-- WritePort copies payload into its internal ring at admission, so the source buffer is reusable as soon as the call returns. The callback, semaphore, or polling state must stay valid until the operation's completion boundary; a detached (timed-out) request no longer touches its semaphore.
-- ReadPort keeps at most one unsatisfied request; the destination buffer stays valid until completion or cancellation, and through the return of a BLOCK call.
+- WritePort copies payload into its internal ring at admission, so the source buffer is reusable as soon as the call returns. The completion target remains live through the backend's completion boundary.
+- ReadPort keeps at most one unsatisfied request; the destination buffer stays valid through completion, including cancellation.
 - Backend side: `GetReadQueue(in_isr)` / `GetWriteQueue(in_isr)` return scoped views. The read side uses `PushBatch`/`PushWithWriter` plus exactly one `Publish` per scope, including scopes with no data. The write side allows one `PopAll`/`PopWithWriter`/`FailFront` per front. `FailFront` covers a locally detected, unreplayable partial external transfer failure; capacity shortfalls and DMA start failures take the bounded-overload path instead.
 - Backend housekeeping, flush, and interrupt-disarm paths stay out of the public producer admission phase: a write admits without `BUSY` whenever the queue has capacity, so an internal path that consumes the producer phase is a defect even when it completes.
 - A UART with TX enabled is constructed with a positive `tx_queue_size`. Zero selects the Pipe completion-at-enqueue layout; on a normal UART it leaves the write callback bound while the backend is not ready.
@@ -85,7 +85,7 @@ Adapting a new platform:
 
 1. Create `driver/<platform>/` with a `CMakeLists.txt` that globs sources into `xr` and exports the include directory, following an existing platform directory.
 2. Start with `Timebase` (the millisecond tick underpins Timer, sleeps, and timeouts), then `GPIO` and `UART`. Record per-peripheral status in `doc/support.md` using its legend (supported / compile-only / in development / unsupported / hardware-unsupported), and mark which entries carry hardware evidence.
-3. Derive drivers from the shared abstractions: a UART driver holds `ReadPort`/`WritePort` and forwards `Read`/`Write(data, op, in_isr)`; `SetConfig` receives the real call context (`in_isr`).
+3. Derive drivers from the shared abstractions: a UART driver holds `ReadPort`/`WritePort` and forwards `Read`/`Write(data, done, in_isr)`; `SetConfig` receives the real call context (`in_isr`).
 4. RX DMA ring/idle pattern: one ReadQueue scope per observed DMA position change — `PushBatch` with a linear segment or two wrap segments, exactly one `Publish`, and the cursor update before publish reentry. HT/TC/IDLE interrupts are progress hints. RX space shortage is a bounded overload: copy the prefix that fits and advance, with no replay, pause, or error states.
 5. TX DMA pattern: one admitted request per DMA half-buffer; claim, fill, and settle once; the completion interrupt releases or refills the half and leaves already-settled requests untouched.
 6. Keep the interrupt path non-blocking. Callers serialize `SetConfig`/`Read`/`Write`/`Mem*` on one synchronous-bus instance; the driver adds no multi-caller serialization.
@@ -113,7 +113,7 @@ DMA and cache:
 
 - Drivers own cache maintenance on their DMA paths; STM32 keeps helpers in `stm32_dcache.hpp`. USB OTG DMA on STM32 invalidates `hpcd->Setup` in `HAL_PCD_SetupStageCallback`, so the USB path needs no extra PCD MPU or linker relocation.
 - Keep DMA-capable storage aligned to the cache-line size with sizes in whole lines, so two buffers do not share a line. Alignment of generated DMA storage belongs to the generator layer; driver code adds its own maintenance around transfers.
-- HPM drivers call SDK register- and driver-level APIs directly; SDK `board.c` helpers (console pin setup, board pin-init clock ordering) stay at the BSP integration layer. The `driver/hpm/` directory of LibXR v2.0.1 holds the dma, gpio, i2c, power, pwm and timebase drivers; UART, SPI and CAN have no LibXR HPM driver. The HPM errata and controller obligations (FGPIO E00037, MCAN bus-off recovery) are in the Platform contracts section of references/bsp-development.md.
+- HPM drivers call SDK register- and driver-level APIs directly; SDK `board.c` helpers (console pin setup, board pin-init clock ordering) stay at the BSP integration layer. The `driver/hpm/` directory of LibXR v2.0.2 includes DMA, GPIO, hardware ID, I2C, power, PWM, timebase, and USB device drivers. Consult the support matrix for coverage by SoC. The HPM errata and controller obligations (FGPIO E00037, MCAN bus-off recovery) are in the Platform contracts section of references/bsp-development.md.
 
 ## C++20 baseline
 

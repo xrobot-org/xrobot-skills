@@ -18,7 +18,7 @@ XRobot resolves module repositories, checks each one out at a locked commit, and
 The [bsp_stm32f103](https://github.com/xrobot-org/bsp_stm32f103) file (complete):
 
 ```yaml
-xrobot: 1.0.1
+xrobot: 1.0.2
 modules:
 - xrobot-org/BlinkLED@same-or-dev
 ```
@@ -26,7 +26,7 @@ modules:
 [bsp-dev-c](https://github.com/QDU-Robomaster/bsp-dev-c) requests its RoboMaster modules the same way (excerpt):
 
 ```yaml
-xrobot: 1.0.1
+xrobot: 1.0.2
 modules:
 - QDU-Robomaster/CMD@same-or-dev
 - QDU-Robomaster/Chassis@same-or-dev
@@ -38,7 +38,7 @@ modules:
 (excerpt.)
 
 - The only top-level keys are `xrobot` and `modules`.
-- `xrobot:` pins the XRobot tool version — a release number or a 40-digit commit. Install the pinned release (`pipx install xrobot==1.0.1` for the current pin); `xrobot --version` prints the installed one.
+- `xrobot:` pins the XRobot tool version — a release number or a 40-digit commit. Install the pinned release (`pipx install xrobot==1.0.2` for the current pin); `xrobot --version` prints the installed one.
 - Each entry is one request: a string `owner/Repo@ref`, or a mapping with `id`, `ref` and `context_ref`. The ref may be a branch, a tag, a commit (7–40 hex digits), `refs/heads/...`, `refs/tags/...`, `same` or `same-or-dev`; without a ref, the repository's default branch is used.
 - `xrobot module add QDU-Robomaster/DR16` appends a request and writes `@same-or-dev` when no ref is given; `xrobot module remove` deletes one.
 

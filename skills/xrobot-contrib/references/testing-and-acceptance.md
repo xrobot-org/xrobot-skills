@@ -9,7 +9,7 @@ Start verification from the smallest check that can refute the current claim, an
 | Level | Evidence | What it proves | What it leaves open |
 | --- | --- | --- | --- |
 | 1 | Static inspection or compile pass | The code reads consistently against the contract, and the toolchain accepts the change into the build for that backend and option set. | Runtime behavior of any kind: requirements, public semantics, MMIO and DMA behavior, timing, hardware. |
-| 2 | Deterministic regression of known examples (host tests, `test/automatic`) | Deterministic core semantics on Linux: containers and queues, read/write ports, middleware, utilities, and the assertion-mode matrix. | Real cross-toolchain builds, USB enumeration and traffic, DMA/cache timing, IRQ and RTOS interleaving on the target, physical line behavior. |
+| 2 | Deterministic regression of known examples (host tests, the domain directories under `test/`) | Deterministic core semantics on Linux: containers and queues, read/write ports, middleware, utilities, and the assertion-mode matrix. | Real cross-toolchain builds, USB enumeration and traffic, DMA/cache timing, IRQ and RTOS interleaving on the target, physical line behavior. |
 | 3 | Sanitizer, stress, or repeated dynamic execution on the host | Memory errors, data races, undefined behavior, and low-probability interleavings on the paths the run exercises. | Interleavings the host scheduler does not produce, target timing, paths the run does not reach. |
 | 4 | Independent abstract model checking with negative controls | Safety and liveness of the abstract protocol under the stated assumptions; the broken configurations produce their expected counterexamples. | Whether the code implements the model; everything the model excludes (see "Formal verification and model checking"). |
 | 5 | Implementation-level memory-model or bounded verification | The concrete code's ordering and bounded-state behavior under the checker's memory model and bounds. | Behavior past the bounds, backend code outside the checked source, hardware. |
@@ -40,7 +40,7 @@ Levels 4 and 5 follow these rules:
 
 ## Host tests
 
-LibXR keeps two test categories under `test/` in [xrobot-org/libxr](https://github.com/xrobot-org/libxr): `test/automatic` runs on Linux in CI, and `test/manual/{system,driver}` targets specific hardware. Automatic tests are organized as one directory per tested interface, mirroring the source layout — `src/core/rw/read_port.*` maps to `test/automatic/core/rw/read_port/`. Driver and system tests follow the common abstractions (`uart.hpp`, `Thread`) rather than platform implementation files; Linux serves as the harness environment. The test program has a single explicit `main.cpp`, and the run sources are listed explicitly. See [test/README.md](https://github.com/xrobot-org/libxr/blob/master/test/README.md).
+The automatic LibXR tests build with `LIBXR_SYSTEM=linux` and run on Linux. The domain directories under `test/` cover core, structure, system, utilities, drivers, middleware, USB, and debugging. `test/manual/` covers real hardware and target RTOS scheduling. The five ordinary test runners are `xr_test_core`, `xr_test_driver`, `xr_test_middleware`, `xr_test_usb`, and `xr_test_debug`. Their cases are registered in `test/support/main_core.cpp` and the domain `main.cpp` files. See [test/README.md](https://github.com/xrobot-org/libxr/blob/master/test/README.md).
 
 Run the suite from the repository root:
 
@@ -50,21 +50,14 @@ cmake --build build --parallel 8
 ctest --test-dir build --output-on-failure --no-tests=error
 ```
 
-Terminal tests need the pseudo-terminal helper `script` from util-linux; CTest wraps them, and the full program has a 300-second timeout. Run one group with `--case` (case names are listed in `test/automatic/main.cpp`):
+Run one case or use CTest to run the registered terminal group. CTest uses `script` from util-linux for the terminal's pseudo-terminal when available:
 
 ```sh
-script -q -e -c './build/test/libxr_test --case lockfree_list' /dev/null
+./build/test/xr_test_core --case lockfree_list
+ctest --test-dir build -V -R '^xr_test_terminal$' --no-tests=error
 ```
 
-The executable is `build/test/libxr_test` (CMake target `libxr_test`). For full output of the registered suite:
-
-```sh
-ctest --test-dir build -V -R '^libxr_automatic$' --no-tests=error
-```
-
-The automatic build pins `LIBXR_SYSTEM=linux` and fails the configure otherwise; some core semantic tests are written to stay runnable without an OS layer (`LIBXR_SYSTEM=none`, for example `test_async_cooperative`) — keep tests in that group runnable the same way. Assertion behavior carries its own matrix: the four `test_assert_{debug}_{dev}` combinations and the `test_assert_disabled` probe. `LIBXR_TEST_BUILD=OFF` builds the product library without tests.
-
-v2.0.1 contains no sanitizer build entry: the CMake options, CI workflows, and test documentation define no ASan/UBSan/TSan or valgrind configuration. Running sanitizers means adding the compiler flags in a separate build configuration outside the checked-in options.
+Add new host cases to the matching domain and list the source in `test/CMakeLists.txt`. Selected standalone checks have their own CTest entries, including the four assertion-mode combinations, the disabled-assertion header probe, and `test_none_semaphore`. Set `LIBXR_TEST_BUILD=OFF` to build the product library alone.
 
 ## LIBXR_DEBUG_BUILD
 
@@ -95,9 +88,9 @@ The matrix is the ref combination, decided by the event: a pull request builds a
 
 One job builds one Linux-backend probe per run; multi-platform compile coverage comes from the backend build matrices and BSP CI.
 
-## BSP CI: bsp-stm32-ci.yml@v1
+## BSP CI
 
-STM32 BSPs call the shared workflow; the caller job needs `contents: write` because the release job attaches firmware to releases (this is `xrobot_stm32.yml` of `bsp_stm32f103`):
+Generated STM32, MSPM0, and HPM BSPs can call the platform wrappers `bsp-stm32-ci.yml@v1`, `bsp-mspm0-ci.yml@v1`, and `bsp-hpm-ci.yml@v1`. They share the check, build, and release jobs. The caller job needs `contents: write` when it attaches firmware to releases. The example uses `@v1` after the release tag move. Use the XRobot commit SHA to test the candidate wrapper. Example STM32 caller:
 
 ```yaml
 name: build
@@ -108,6 +101,8 @@ on:
     tags: ['v*']
   pull_request:
     branches: [main, master, dev]
+  release:
+    types: [published]
   workflow_dispatch:
 
 jobs:
@@ -122,13 +117,13 @@ jobs:
 
 Inputs: `project` (CMake project name, the base name of the firmware ELF, required), `configs` (one per line; `default` builds `User/xrobot.yaml`, any other name builds `<config-dir>/<name>.yaml`), `config-dir` (default `User/RobotConfig`), `toolchain`, `build-type` (default `Release`), `presets`, `release-configs`, `image`.
 
-The `check` job installs the pinned tools — the `xrobot:` field from `Modules/modules.yaml` and the `generator:` field from `User/libxr_config.yaml` — regenerates `User/app_main.cpp`, `app_main.h`, `flash_map.hpp`, and `libxr_config.yaml` with `libxr parse`/`libxr gen` and fails on any difference from the committed files, rejects CRLF text files, runs `xrobot format --check`, and runs `xrobot setup --frozen` with context and release refs, so locked modules sit on the target release line.
+The `check` job installs the pinned tools — the `xrobot:` field from `Modules/modules.yaml` and the `generator:` field from `User/libxr_config.yaml` — regenerates the BSP entry with `libxr parse` and `libxr gen` and compares the wrapper's generated-file list with the commit, rejects CRLF text files, runs `xrobot format --check`, and runs `xrobot setup --frozen` with context and release refs, so locked modules sit on the target release line.
 
-The `build` job runs the configs x presets matrix; non-default configurations run `xrobot gen -c <config-dir>/<config>.yaml` first. Release-marked builds package `build/<project>.elf/.hex/.bin` with the configuration YAML and a `build-info.json` that records the commit, tool versions and pins, LibXR submodule commit, module commits, and section sizes.
+The `build` job runs the configs x presets matrix; non-default configurations run `xrobot gen -c <config-dir>/<config>.yaml` first. Release-marked builds package the ELF and platform-selected firmware images with the configuration YAML and a `build-info.json` that records the commit, tool versions and pins, LibXR submodule commit, module commits, and section sizes.
 
-The `release` job publishes firmware on a published Release, a `v*` tag push, or a push to `master`/`main`. A master push whose commit has no `v` tag receives the next patch tag automatically — the highest `vX.Y.Z` plus one, `v1.0.0` first — and publishes `<project>-<config>[-<preset>]-<tag>.{elf,hex,bin}`, the configuration YAML, a reproducible `tar.gz`, `SHA256SUMS`, and `firmware-manifest.json`. See the [project CI documentation](https://xrobot.work/docs/proj_man/proj-man-ci).
+The `release` job publishes firmware on a published Release, a `v*` tag push, or a push to `master`/`main`. A master push whose commit has no `v` tag receives the next patch tag automatically — the highest `vX.Y.Z` plus one, `v1.0.0` first — and publishes the selected firmware named `<project>-<config>[-<preset>]-<tag>.<ext>`, the configuration YAML, a reproducible `tar.gz`, `SHA256SUMS`, and `firmware-manifest.json`. See the [project CI documentation](https://xrobot.work/docs/proj_man/proj-man-ci).
 
-Build-only platforms: the MSPM0, HPM, CH32, and Linux BSPs run their own build-only workflows (a `build.yml` per repository, `build-test.yml` for Linux across x86 and arm64) with a firmware-release job only in the STM32 path. MSPM0, HPM, and CH32 add a daily `libxr-master` canary that checks out LibXR `master` and builds; a canary failure does not fail the workflow. For these platforms the CI evidence is the build itself, and firmware comes from a local build.
+The shared workflow can run a LibXR `master` canary when the caller forwards a schedule or manual dispatch. The canary result does not gate other jobs. Standalone BSP and template workflows define their own checks and release triggers.
 
 ## On-board acceptance
 

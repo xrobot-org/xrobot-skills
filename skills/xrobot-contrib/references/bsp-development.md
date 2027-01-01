@@ -37,7 +37,7 @@ The vendor layer carries the board initialization and nests the LibXR submodule.
 The Modules layer holds the request list (excerpt from `bsp_stm32f103/Modules/modules.yaml`):
 
 ```yaml
-xrobot: 1.0.1
+xrobot: 1.0.2
 modules:
 - xrobot-org/BlinkLED@same-or-dev
 ```
@@ -112,24 +112,24 @@ Add the XRobot layer by running `xrobot init` in the BSP root. It creates `Modul
 
 Two pins fix the toolchain, plus the submodule:
 
-- `xrobot:` — first line of `Modules/modules.yaml`, fixes the XRobot manager. Published BSPs pin the release versions (`xrobot: 1.0.1` at the baseline).
-- `generator:` — first line of `User/libxr_config.yaml`, fixes the LibXR C++ CodeGenerator (PyPI package `libxr`). Published BSPs that carry the file pin `generator: 6.0.1` at the baseline (excerpt from `bsp_stm32f103/User/libxr_config.yaml`):
+- `xrobot:` — first line of `Modules/modules.yaml`, fixes the XRobot manager. Use the version or commit recorded by the BSP. `xrobot: 1.0.2` pins the baseline release.
+- `generator:` — first line of `User/libxr_config.yaml`, fixes the LibXR C++ CodeGenerator (PyPI package `libxr`). For a generated STM32 BSP on this release set, the beginning of `User/libxr_config.yaml` can look like this:
 
   ```yaml
-  generator: 6.0.1
+  generator: 6.0.2
   terminal_source: usb_fs_cdc
   # ...
   ```
 
-- The LibXR submodule commit fixes the library itself; the published BSPs and the CH32 template pin `5161373d` (LibXR v2.0.1) at the baseline.
+- The LibXR submodule commit fixes the library itself. Check it against the release tag or commit the BSP targets.
 
-Install the tools at the pinned versions and confirm with `xrobot --version`:
+Install the tools at the pinned versions and confirm them with `xrobot --version` and `libxr --version`. For example, a BSP pinned to the baseline releases uses:
 
 ```bash
-pip install xrobot==1.0.1 libxr==6.0.1
+pip install xrobot==1.0.2 libxr==6.0.2
 ```
 
-CI derives the versions from the pins instead of hard-coding them; the MSPM0 and HPM build workflows run (excerpt from `bsp-mspm0g3507-mini/.github/workflows/build.yml`):
+CI reads tool versions from the pins. This excerpt shows the XRobot installation in the standalone `bsp-mspm0g3507-mini` build workflow for a package-version pin:
 
 ```bash
 pip install "xrobot==$(sed -n 's/^xrobot: *//p' Modules/modules.yaml)"
@@ -147,16 +147,17 @@ pip install "xrobot==$(sed -n 's/^xrobot: *//p' Modules/modules.yaml)"
 | CH32V307_LibXR_Template | none | configured inside `CMakeLists.txt` (`COMPILER_PREFIX`) |
 | bsp-linux-autoaim | `debug`, `relWithDebInfo`, `release` | none (host compiler) |
 
-The embedded BSPs use Ninja with `binaryDir` `build/${presetName}`; firmware lands at `build/<preset>/<Project>.elf`.
+The embedded BSPs with presets use Ninja and `build/${presetName}` as their build directory. The HPM SDK example writes `output/demo.elf` inside that directory.
 
-Standard build sequences, with tool versions taken from the pins:
+The build sequences read package-version pins from the checkout. For a BSP pinned to commits, install the CLI packages from those commits. The hand-maintained HPM example builds the committed entry and uses only XRobot.
 
 STM32 (`starm-clang` from STM32CubeCLT or the VS Code STM32Cube extension must be on `PATH`):
 
 ```bash
 git clone --recursive https://github.com/xrobot-org/bsp_stm32f103.git
 cd bsp_stm32f103
-pip install xrobot==1.0.1 libxr==6.0.1
+pip install "xrobot==$(sed -n 's/^xrobot: *//p' Modules/modules.yaml)" \
+  "libxr==$(sed -n 's/^generator: *//p' User/libxr_config.yaml)"
 xrobot setup
 cmake --preset debug
 cmake --build --preset debug
@@ -169,7 +170,8 @@ git clone --recursive https://github.com/xrobot-org/bsp-mspm0g3507-mini.git
 cd bsp-mspm0g3507-mini
 export MSPM0_SDK_INSTALL_DIR=<SDK directory>
 export SYSCONFIG_TOOL=<SysConfig directory>/sysconfig_cli.sh   # sysconfig_cli.bat on Windows
-pip install xrobot==1.0.1 libxr==6.0.1
+pip install "xrobot==$(sed -n 's/^xrobot: *//p' Modules/modules.yaml)" \
+  "libxr==$(sed -n 's/^generator: *//p' User/libxr_config.yaml)"
 xrobot setup
 cmake --preset debug
 cmake --build --preset debug
@@ -183,7 +185,7 @@ git clone --depth 1 --branch v1.13.0 https://github.com/hpmicro/hpm_sdk.git
 export HPM_SDK_BASE="$PWD/hpm_sdk"
 export GNURISCV_TOOLCHAIN_PATH=<toolchain directory>
 cd bsp-hpm5301evklite
-pip install xrobot==1.0.1
+pip install "xrobot==$(sed -n 's/^xrobot: *//p' Modules/modules.yaml)"
 xrobot setup
 cmake --preset debug-flash-xip
 cmake --build --preset debug-flash-xip
@@ -203,7 +205,7 @@ Linux (additionally requires OpenCV 4, Eigen 3, and HailoRT or OpenVINO per its 
 ```bash
 git clone --recursive https://github.com/QDU-Robomaster/bsp-linux-autoaim.git
 cd bsp-linux-autoaim
-pip install xrobot==1.0.1
+pip install "xrobot==$(sed -n 's/^xrobot: *//p' Modules/modules.yaml)"
 xrobot setup
 xrobot gen -c User/xrobot.yaml
 cmake --preset release
@@ -214,9 +216,9 @@ Multi-product BSPs build one configuration at a time: run `xrobot gen -c User/Ro
 
 ## CI
 
-### STM32: the shared workflow
+### Shared STM32, MSPM0, and HPM workflows
 
-A STM32 BSP calls the shared workflow with its CMake project name and build type (excerpt from `bsp_stm32f103/.github/workflows/xrobot_stm32.yml`; the triggers are pushes to main/master/dev, `v*` tags, pull requests, and manual dispatch):
+A generated BSP uses the wrapper matching its platform: `bsp-stm32-ci.yml@v1`, `bsp-mspm0-ci.yml@v1`, or `bsp-hpm-ci.yml@v1`. The wrappers supply the platform container, generated file list, and build defaults to `bsp-ci.yml`. The example uses `@v1` after the release tag move. Use the XRobot commit SHA for candidate CI. Example STM32 job:
 
 ```yaml
 jobs:
@@ -246,7 +248,7 @@ jobs:
 The check job:
 
 - installs the pinned tools, reading `xrobot:` from `Modules/modules.yaml` and `generator:` from `User/libxr_config.yaml`;
-- regenerates `User/app_main.cpp`, `User/app_main.h`, `User/flash_map.hpp` and `User/libxr_config.yaml` with `libxr parse` and `libxr gen --xrobot`, and fails when they differ from the commit;
+- regenerates the entry and compares the files listed by the wrapper with the commit (the STM32 list includes `User/flash_map.hpp`);
 - rejects text files stored with CRLF;
 - runs `xrobot format --check`;
 - runs `xrobot setup --frozen --context-ref <built ref> --release-ref <target ref>` — the release gate: a PR targeting `dev` requires locked module commits on the modules' `dev`, and `master` or a tag requires them on the modules' `master`.
@@ -259,23 +261,23 @@ Branch model: `dev` receives changes; `master` receives only PRs from `dev`. The
 
 The release job runs when a release is published, when a `v*` tag is pushed, or on a push to `master`/`main`. A `master` push whose commit carries no `v` tag is tagged automatically with the next patch version — the highest existing `vX.Y.Z` plus one, starting at `v1.0.0` — and published; a commit that already carries a `v` tag is released by that tag's own run. The published files per configuration:
 
-- `<project>-<config>[-<preset>]-<tag>.elf` / `.hex` / `.bin`,
+- `<project>-<config>[-<preset>]-<tag>.elf` and platform-selected images (`.hex` and `.bin` for STM32 and MSPM0, `.bin` for HPM),
 - the configuration copy `<project>-<config>-<tag>.yaml`,
 - a reproducible `<project>-<config>-<tag>.tar.gz`,
 - `SHA256SUMS`,
 - `firmware-manifest.json` (schema 1: tag, commit, repository, project, tools, LibXR submodule commit, module commits, build sizes).
 
-The release description is generated as a size table together with the tool versions. The calling workflow needs `permissions: contents: write`.
+The release description is generated as a size table together with the tool versions. The calling workflow forwards the release triggers and grants the calling job `permissions: contents: write`.
 
-### Build-only platforms
+### Standalone build workflows
 
-The MSPM0, HPM, CH32 and Linux BSPs carry their own workflows and publish no artifacts:
+BSPs and templates can also use self-contained build workflows. Check the repository workflow to see which path is in use:
 
-- `bsp-mspm0g3507-mini` and `bsp-hpm5301evklite`: a check job (`xrobot format --check`, `xrobot setup --frozen`, with xrobot installed from the `modules.yaml` pin) and a build matrix over the presets, in `ghcr.io/xrobot-org/docker-image-mspm0:main` / `ghcr.io/xrobot-org/docker-image-hpm:main`.
-- `CH32V307_LibXR_Template`: a build job running `cmake -B build -DCMAKE_BUILD_TYPE=Release` in `ghcr.io/xrobot-org/docker-image-ch32-riscv:main`.
-- `bsp-linux-autoaim`: a build-test workflow with x86 and arm64 jobs.
+- A standalone MSPM0 or HPM workflow installs the pinned tools it needs, checks the lock and formatting, and builds its presets in the platform container. A hand-maintained HPM entry without `User/libxr_config.yaml` uses this path.
+- `CH32V307_LibXR_Template` builds with CMake in `ghcr.io/xrobot-org/docker-image-ch32-riscv:main`.
+- `bsp-linux-autoaim` runs a build test on x86 and arm64.
 
-The MSPM0, HPM and CH32 workflows add a daily compatibility canary: a `libxr-master` job on `schedule: cron "17 3 * * *"` (and on manual dispatch) moves the LibXR submodule to the head of LibXR `master`, rebuilds and reports. `continue-on-error: true` keeps a canary failure from failing the workflow. The Linux BSP covers two architectures instead, and the STM32 shared workflow contains no scheduled canary.
+The shared workflow offers a LibXR `master` canary for scheduled and manual runs. A standalone workflow may provide its own canary. Check the caller's event list to see which runs are enabled.
 
 ## Platform contracts
 

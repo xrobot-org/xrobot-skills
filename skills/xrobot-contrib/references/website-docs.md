@@ -57,5 +57,5 @@ Because `onBrokenLinks` throws, the build doubles as a link check: a broken inte
 - Scope: the page documents one project only; other projects are linked to their own documentation.
 - Platform scope: a technical page names the platform its behavior belongs to, and tutorial examples build as written.
 - Commands and outputs: from real runs, with generic paths, labeled code blocks, and `$ ` prefixes where output follows.
-- Version references match the current release set (LibXR 2.0.1 / xrobot 1.0.1 / CodeGenerator 6.0.1 / extension 2.0.1) unless the page documents history explicitly.
+- Version references match the current release set (LibXR 2.0.2 / xrobot 1.0.2 / CodeGenerator 6.0.2 / extension 2.0.2) unless the page documents history explicitly.
 - `npm run build` passes from the repository root.

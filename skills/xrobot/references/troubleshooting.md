@@ -45,7 +45,7 @@ A fresh clone resolves without edits. When `xrobot setup` cannot find a package,
 Check:
 
 1. Run `git diff -- Modules/` and `git status --short`. Modifications under `Modules/` on a machine that only cloned the repository indicate local rewrites, not repository content.
-2. Read the first lines of `Modules/modules.yaml`. A current list starts with an `xrobot:` pin (for example `xrobot: 1.0.1`) and requests modules as `owner/Repo@ref`. A pre-1.0 list carries no `xrobot:` field and uses legacy owner strings such as `qdu-future/CameraBase`.
+2. Read the first lines of `Modules/modules.yaml`. A current list starts with an `xrobot:` pin (for example `xrobot: 1.0.2`) and requests modules as `owner/Repo@ref`. A pre-1.0 list carries no `xrobot:` field and uses legacy owner strings such as `qdu-future/CameraBase`.
 3. Check whether the requested module still exists under that name. Repository history contains renames: the `bsp-linux-autoaim` module list once requested `QDU-Robomaster/VisionCapture`, later replaced by `QDU-Robomaster/VisionPreview` and `QDU-Robomaster/VisionRecorder`.
 
 Fix:
@@ -139,7 +139,7 @@ Fix:
 - Install the versions recorded by the pins of the repository being built, for example:
 
   ```bash
-  pip install xrobot==1.0.1 libxr==6.0.1
+  pip install xrobot==1.0.2 libxr==6.0.2
   ```
 
   The pin is the authority: install the pinned version rather than lowering the `xrobot:` pin to match an older installed tool.
@@ -201,12 +201,12 @@ Check:
 2. For enumeration failures, work outward from the board: cable and power first (a charge-only cable or an insufficient supply fails here), then descriptors and drivers on the host. On Linux, `dmesg` error codes classify the failure: `-110` marks a timed-out request, `-71` (EPROTO) marks CRC or signaling errors, and `-62` marks a device that stops answering — which also happens while the target is halted under a debugger.
 3. For missing data, confirm the firmware writes to the CDC port that the host opened, and that `terminal_source` in `User/libxr_config.yaml` names that port — bsp_stm32f103 ships `terminal_source: usb_fs_cdc`, and a console bound to another object leaves the CDC link silent while enumeration succeeds.
 4. After `terminal_source` or the CDC registration changed, rebuild and reflash; the running firmware still carries the old binding until then.
-5. `CDCToUart` forwards the host's line-coding changes (baud rate, parity, stop bits) to the bridged UART through `SetConfig` and discards its return code, so a configuration the UART refuses stays invisible to the host.
+5. `CDCToUart` forwards the host's line-coding changes (baud rate, parity, stop bits) to the bridged UART through `SetConfig` and uses the first accepted framing, trying relaxed settings if the UART rejects the request. If the UART rejects them all, the bridge keeps its existing line coding.
 
 Fix:
 
 - Replace the cable or port, power the board from a source that sustains enumeration, and select the correct host driver.
-- Point `terminal_source` at the CDC registration, or write to the CDC object from the application, then regenerate the entry with the platform setup command (`libxr stm32 setup -d . --xrobot`).
+- Point `terminal_source` at the CDC registration, or write to the CDC object from the application, then regenerate the entry with the platform setup command (`libxr stm32 setup -d . --xrobot` or `libxr hpm setup -d . --xrobot` for a generated HPM BSP).
 
 Links: https://xrobot.work/docs/basic_coding/driver/usb
 
@@ -236,7 +236,7 @@ Check:
 1. Vendor project: the USART/UART/LPUART instance is enabled and its mode includes the transmitter. LibXR binds the transmit path only for a handle whose mode carries `UART_MODE_TX`, so a receive-only configuration leaves writes unclaimed.
 2. Pin multiplexing: the transmit and receive pins take the peripheral function in the vendor tool — the `.ioc` label on STM32, the pin mux in the `.syscfg` on MSPM0, the assignment in the `.hpmpc` on HPM — and the transmit pin is not left in another function.
 3. Generated code: `User/app_main.cpp` declares the object and registers it (`static STM32UART usart1(&huart1, usart1_rx_buf, usart1_tx_buf, 5);` with `XR_REGISTER(usart1, LibXR::UART)`); the object name is the lowercase instance on both platforms (`usart1`, `uart0`). `User/libxr_config.yaml` names the console in `terminal_source`; `-t usart1` writes it. An edited vendor project with a stale object set needs `libxr stm32 setup -d . --xrobot` (or `libxr mspm0 setup -d . --xrobot`) and then `xrobot gen`.
-4. Transmit DMA: the STM32 constructor asserts when the mode includes the transmitter and the HAL handle has no `hdmatx`. MSPM0 generation stops earlier with `uart0: no DMA TX channel in the SysConfig project ... the MSPM0 UART driver constructs only with DMA TX`. Enable DMA TX with its trigger, or drop the port. HPM differs again: the generator creates no UART objects, and a configured source warns `terminal_source '<name>' has no effect: the HPM generator creates no UART, so the terminal is not initialized`.
+4. Transmit DMA: the STM32 constructor asserts when the mode includes the transmitter and the HAL handle has no `hdmatx`. MSPM0 generation stops earlier with `uart0: no DMA TX channel in the SysConfig project ... the MSPM0 UART driver constructs only with DMA TX`. Enable DMA TX with its trigger, or drop the port. HPM terminal generation uses USB CDC. Check both USBPHY pins, `USB.usb0.enable: true`, and a generated CDC name such as `usb0_cdc` in `terminal_source`.
 5. Clock, rate and framing: the peripheral clock runs, and the configured baud rate is non-zero — `SetConfig` reports `ARG_ERR` for 0. The hardware word follows the data-bit and parity mapping: 8 data bits without parity is an 8-bit word, 7 with parity is 8, 8 with parity is 9, and stop bits take 1 or 2; other combinations are refused before the configuration is applied. In 7-bit mode the received byte is defined in its low seven bits only, and masking belongs to the application.
 6. Host program: it opens the port the board actually presents — a CDC port, or the bridge-chip serial link (115200 on the MSPM0 board's CH340N) — at the configured rate and framing. A garbled stream points here; a completely silent one points back at steps 1 to 4.
 
@@ -273,7 +273,7 @@ Check:
 2. Full scale on a 16-bit timer: the compare value comes from the period scaled by the duty, so a duty of 1.0 on an advanced-control timer (TIM1, TIM8) whose period register reached its 16-bit maximum wraps to 0 and the output stays inactive for the whole period; 32-bit timers (TIM2, TIM5) are unaffected. Request a duty slightly under full scale, or lower the frequency so the period stays below the register maximum.
 3. A requested period of one count leaves the counter frozen and the output at a constant level for every duty below full scale, while the calls still report OK. Check the frequency and prescaler pair the driver computed.
 4. Channels sharing one timer stop together: stopping one channel clears the timer-level enable along with the channel. A break input active on an advanced-control timer clears the main output asynchronously, so a successful enable call can still leave the pin dead.
-5. On an HPM part with a dedicated PWM peripheral, a GPTMR instance generates no PWM object — the generator lists it under `Other`; the GPTMR path produces PWM only on a part without a PWM peripheral. Attach duty-cycle loads to the dedicated PWM instance.
+5. On an HPM part with a dedicated PWM peripheral, a GPTMR instance generates no PWM object — the generator lists it under `Other`; the GPTMR path produces PWM only on a part without a PWM peripheral. Connect duty-cycle loads to a dedicated PWM output. Channels within one native PWM instance share the period, so give those channels the same frequency.
 
 Fix:
 
@@ -538,7 +538,7 @@ Fix:
   pipx install xrobot
   ```
 
-  For a pinned BSP, `pipx install xrobot==1.0.1`.
+  For a pinned BSP, `pipx install xrobot==1.0.2`.
 - Windows installs and virtual environments use plain `pip install xrobot`.
 
 Links: https://xrobot.work/docs/quick_start
