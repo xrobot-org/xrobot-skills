@@ -38,18 +38,20 @@ A blank or stale contract field is a hard stop: fill or refresh the field before
 
 ## Design discussion
 
-Before code moves, derive the plan from the explicit goal, the actual current behavior, and the real production users; choose implementation details only after that. Keep two records and update both after every discussion round:
+Before code moves, derive the plan from the explicit goal, the actual current behavior, and the real production users; choose implementation details only after that. For multi-file work and public-contract changes, keep two records and update both after every discussion round:
 
 - The discussion ledger, append-only and chronological: each correction, each rejected assumption, each open item.
 - The current plan, holding only the conclusions in force: the interface and its return semantics, the owner and its context, status, competing scenarios, a user-compatibility table, accepted and pending decisions, verification requirements, and the implementation scope.
 
 Keep design decisions manageable for the maintainer. Present the smallest viable option first, state the requirement it satisfies and the complexity it adds, and distinguish caller-visible contract choices from implementation mechanisms. Ask one unresolved contract question at a time; summarize the other tradeoffs and recommend a path. Complexity and maintenance burden are valid reasons to reject a proposal even when no separate correctness bug is known. Revise the design before implementation when a maintainer rejects it on those grounds.
 
+For a single-point fix with no caller-visible contract change, the assistant compares and reduces the implementation options, then presents one recommendation with the requirement it meets, the complexity it adds, and one directly relevant check. Ask the maintainer only for caller-visible decisions that remain unresolved; do not ask them to choose among implementation mechanisms or require a task contract and discussion records for this tier. If the maintainer rejects the complexity, revise the proposal before implementation.
+
 Implementation starts once the plan has maintainer agreement in the issue or pull-request discussion and no pending items remain.
 
 ## Ablation checks
 
-Run an ablation pass at three points: when the plan is complete, when the implementation is complete, and before requesting review. Remove each abstraction, component, state, indirection, and side effect one at a time, and for each one name the concrete requirement, production user, or established fact that breaks without it.
+For multi-file work and public-contract changes, run an ablation pass at three points: when the plan is complete, when the implementation is complete, and before requesting review. Remove each abstraction, component, state, indirection, and side effect one at a time, and for each one name the concrete requirement, production user, or established fact that breaks without it. For a single-point fix with no caller-visible contract change, the assistant performs this check and gives the maintainer the concise recommendation described above; a three-round ablation record is not required.
 
 - Nothing breaks: delete the part.
 - The part exists only to compensate for another part's behavior: trace that root cause, write it down, and remove the compensation.
