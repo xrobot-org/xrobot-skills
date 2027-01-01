@@ -13,7 +13,7 @@ The concurrency-oriented containers live in `src/structure/` and are aggregated 
 | `SlotPool` | a small pool of message slots shared by tasks and interrupts, with per-message drop or retry decisions | large pools (`Acquire`/`Take` scan the pool); NMI context | per-slot state machine `SLOT_FREE`, `SLOT_WRITING`, `SLOT_READY`, `SLOT_READING` driven by CAS; take order follows publish sequence; `Release` has no failure return | `src/structure/slot_pool.hpp` |
 | `ObjectPool` | one writer produces a large object that several readers consume at their own pace (camera frames, large packets) | overlapping `Acquire` calls on the same pool; construction or destruction inside an ISR | reference-counted slots; `Handle` is move-only writable, `ConstHandle` copyable read-only; the last release returns the slot | `src/structure/object_pool.hpp` |
 
-Other containers in `src/structure/`: `DoubleBuffer` (active and standby buffers for DMA or USB streaming), `LockFreeList` (intrusive lock-free singly linked list), and `RBTree` (`src/structure/rbt.hpp`, intrusive ordered key lookup — unsynchronized with no internal mutex; callers synchronize externally when sharing across threads or ISRs). Legacy pre-v2.0.2 containers `Queue` (`basic_queue.hpp`), `MPMCQueue`, `List`, and `Stack` were removed in LibXR v2.0.2.
+Other containers in `src/structure/`: `DoubleBuffer` (active and standby buffers for DMA or USB streaming), `LockFreeList` (intrusive lock-free singly linked list), and `RBTree` (`src/structure/rbt.hpp`, intrusive ordered key lookup; callers synchronize externally when sharing across threads or ISRs).
 
 ## LatestSnapshot
 
@@ -78,6 +78,6 @@ Reference: [ObjectPool](https://xrobot.work/docs/basic_coding/structure/object_p
 - `LatestSnapshot` with two producers: `Store` calls race on the three-slot handover: a value can tear and slot ownership can be corrupted, beyond a lost update, because the structure assumes a single writer.
 - `SPSCQueue` with a second producer or consumer: concurrent callers race on the head or tail index, and frames are overwritten, read twice, or skipped.
 - `ObjectPool` with overlapping `Acquire`: two owners claim one slot; `LIBXR_DEBUG_BUILD` flags it through `ASSERT`, release builds hand out double ownership.
-- `RBTree` shared across tasks or with an ISR without external synchronization: tree rotations and pointer updates race because `RBTree` carries no internal lock.
+- `RBTree` shared across tasks or with an ISR without external synchronization: tree rotations and pointer updates race because `RBTree` relies on external locking.
 
 Reference: [Data structures](https://xrobot.work/docs/basic_coding/structure) — index with selection notes for every structure; [ISR, callback, and thread boundaries](https://xrobot.work/docs/adv_coding/core/adv-coding-core-isr-thread-boundary) for the context rules behind the table.

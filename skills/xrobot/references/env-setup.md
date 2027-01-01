@@ -11,7 +11,7 @@ Two command-line tools drive the Python side of every project:
 - `xrobot` — module manager and main-function generator (PyPI package `xrobot`).
 - `libxr` — the CodeGenerator for STM32, MSPM0 and HPM projects (PyPI package `libxr`, command `libxr`).
 
-A project pins the versions it expects: the `xrobot:` line in `Modules/modules.yaml` pins XRobot, and the `generator:` line in `User/libxr_config.yaml` pins the CodeGenerator. Install the exact pinned release version (or, if a development branch pins a 40-character Git commit SHA, install `git+https://github.com/xrobot-org/<Repo>.git@<commit>` in a virtual environment). Pick one install method per machine (pipx, pip, or a virtual environment) and stay with it.
+A project pins the versions it expects: the `xrobot:` line in `Modules/modules.yaml` pins XRobot, and the `generator:` line in `User/libxr_config.yaml` pins the CodeGenerator. Install the pinned release, or install a pinned commit with `git+https://github.com/xrobot-org/<Repo>.git@<commit>` in a virtual environment. Pick one install method per machine (pipx, pip, or a virtual environment) and stay with it.
 
 pipx (recommended for system Pythons; see the env_setup overview for the three-way choice):
 

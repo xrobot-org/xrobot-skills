@@ -92,7 +92,7 @@ One job builds one Linux-backend probe per run; multi-platform compile coverage 
 
 ## BSP CI
 
-Generated STM32, MSPM0, and HPM BSPs can call the platform wrappers `bsp-stm32-ci.yml@v1`, `bsp-mspm0-ci.yml@v1`, and `bsp-hpm-ci.yml@v1`. They share the check, build, and release jobs. The caller job needs `contents: write` when it attaches firmware to releases. The example uses `@v1` after the release tag move. Use the XRobot commit SHA to test the candidate wrapper. Example STM32 caller:
+Generated STM32, MSPM0, and HPM BSPs can call the platform wrappers `bsp-stm32-ci.yml@v1`, `bsp-mspm0-ci.yml@v1`, and `bsp-hpm-ci.yml@v1`. They share the check, build, and release jobs. The caller job needs `contents: write` when it attaches firmware to releases. The example references `@v1`; use the XRobot commit SHA when testing a candidate wrapper. Example STM32 caller:
 
 ```yaml
 name: build
@@ -121,7 +121,7 @@ Inputs: `project` (CMake project name, the base name of the firmware ELF, requir
 
 The `check` job installs the pinned tools — the `xrobot:` field from `Modules/modules.yaml` and the `generator:` field from `User/libxr_config.yaml` — regenerates the BSP entry with `libxr parse` and `libxr gen` and compares the wrapper's generated-file list with the commit, rejects CRLF text files, runs `xrobot format --check`, and runs `xrobot setup --frozen` with context and release refs, so locked modules sit on the target release line.
 
-The `build` job runs the configs x presets matrix; non-default configurations run `xrobot gen -c <config-dir>/<config>.yaml` first. Release-marked builds package the ELF and platform-selected firmware images with the configuration YAML and a `build-info.json` that records the commit, tool versions and pins, LibXR submodule commit, module commits (from `xrobot.lock`'s `modules:` section, excluding `local:`), and section sizes.
+The `build` job runs the configs x presets matrix; non-default configurations run `xrobot gen -c <config-dir>/<config>.yaml` first. Release-marked builds package the ELF and platform-selected firmware images with the configuration YAML and a `build-info.json` that records the commit, tool versions and pins, LibXR submodule commit, module commits (from the `modules:` section of `xrobot.lock`, excluding `local:`), and section sizes.
 
 The `release` job publishes firmware on a published Release, a `v*` tag push, or a push to `master`/`main`. A master push whose commit has no `v` tag receives the next patch tag automatically — the highest `vX.Y.Z` plus one, `v1.0.0` first — and publishes the selected firmware named `<project>-<config>[-<preset>]-<tag>.<ext>`, the configuration YAML, a reproducible `tar.gz`, `SHA256SUMS`, and `firmware-manifest.json` (whose `modules` map excludes the `local:` section of `xrobot.lock`). See the [project CI documentation](https://xrobot.work/docs/proj_man/proj-man-ci).
 
