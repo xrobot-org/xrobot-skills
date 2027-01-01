@@ -38,16 +38,20 @@ A blank or stale contract field is a hard stop: fill or refresh the field before
 
 ## Design discussion
 
-Before code moves, derive the plan from the explicit goal, the actual current behavior, and the real production users; choose implementation details only after that. Keep two records and update both after every discussion round:
+Before code moves, derive the plan from the explicit goal, the actual current behavior, and the real production users; choose implementation details only after that. For multi-file work and public-contract changes, keep two records and update both after every discussion round:
 
 - The discussion ledger, append-only and chronological: each correction, each rejected assumption, each open item.
 - The current plan, holding only the conclusions in force: the interface and its return semantics, the owner and its context, status, competing scenarios, a user-compatibility table, accepted and pending decisions, verification requirements, and the implementation scope.
+
+Keep design decisions manageable for the maintainer. Present the smallest viable option first, state the requirement it satisfies and the complexity it adds, and distinguish caller-visible contract choices from implementation mechanisms. Ask one unresolved contract question at a time; summarize the other tradeoffs and recommend a path. Complexity and maintenance burden are valid reasons to reject a proposal even when no separate correctness bug is known. Revise the design before implementation when a maintainer rejects it on those grounds.
+
+For a single-point fix with no caller-visible contract change, the assistant compares and reduces the implementation options, then presents one recommendation with the requirement it meets, the complexity it adds, and one directly relevant check. Ask the maintainer only for caller-visible decisions that remain unresolved; do not ask them to choose among implementation mechanisms or require a task contract and discussion records for this tier. If the maintainer rejects the complexity, revise the proposal before implementation.
 
 Implementation starts once the plan has maintainer agreement in the issue or pull-request discussion and no pending items remain.
 
 ## Ablation checks
 
-Run an ablation pass at three points: when the plan is complete, when the implementation is complete, and before requesting review. Remove each abstraction, component, state, indirection, and side effect one at a time, and for each one name the concrete requirement, production user, or established fact that breaks without it.
+For multi-file work and public-contract changes, run an ablation pass at three points: when the plan is complete, when the implementation is complete, and before requesting review. Remove each abstraction, component, state, indirection, and side effect one at a time, and for each one name the concrete requirement, production user, or established fact that breaks without it. For a single-point fix with no caller-visible contract change, the assistant performs this check and gives the maintainer the concise recommendation described above; a three-round ablation record is not required.
 
 - Nothing breaks: delete the part.
 - The part exists only to compensate for another part's behavior: trace that root cause, write it down, and remove the compensation.
@@ -106,6 +110,21 @@ Retries follow the verification budget: each one changes a material condition or
 - Restore modified runtime configuration, device state, environment variables, and temporary routing, unless the retained state is an explicit deliverable.
 - Keep rollback material until the new path passes acceptance; the last known-good artifact stays.
 - End with `git status --short --branch`, the relevant process and port checks, and a list of the artifacts kept on purpose.
+
+## Workspace layout
+
+A workspace stays clean when each kind of file has one place before the first file of that kind is created.
+
+- One workspace root holds the clones. Each repository has one canonical clone. A copy of a clone under a name such as `-backup`, `-copy` or `-v2` is not created: the copy and its original drift apart, and unpushed work in either is easy to lose.
+- Experiments and parallel attempts use branches. When two states must exist on disk at once, one `git worktree` per branch lives in a dedicated worktrees directory outside the clones, with a short note beside it (owner, date, purpose). A repository keeps at most three. A worktree is removed after its branch merges or is abandoned, once its unmerged commits are pushed or bundled.
+- Deleting a worktree, or any tree that may contain junctions or symlinks, starts with unlinking them. On Windows a recursive delete follows a junction into its target, and `git worktree remove --force` does the same. Check as well that no link elsewhere points into the tree.
+- Scratch files of a task (captures, logs, one-off scripts, staged downloads) live in one scratch root under a dated task directory, one directory per task, each opening with a short README (purpose, owner, date, status, retention) and separating work files from results. Repositories, the home directory and a drive root stay free of them, and the scratch root holds no loose files. Closing a task records its durable results in the project's knowledge base; what remains is archived with a manifest or deleted after the retention date.
+- Build output is ignored by git and excluded from archives and backups. Where the project's presets allow it, builds go outside the source tree.
+- A Python environment is created from a lock or requirements file kept in the repository, stored outside the clone (with `uv`, through `uv venv <path>` or `UV_PROJECT_ENVIRONMENT`), and never committed. Large packages do not go into the global interpreter. An environment unused for sixty days is removed and recreated on demand.
+- No commit lives on one machine only. Before a task ends, each branch with unpushed commits is pushed to a remote or written to a `git bundle` in a backup location. A new repository gets a private remote when it is created.
+- Large data and logs live in a data root with a README and a manifest. They are not placed inside a repository and are not copied into the backups of one.
+- Every junction or symlink is recorded with its link, target, reason and a review date. Moving a directory to another disk is a migration, not a cleanup: it needs a manifest and a review date, and the source is removed only after the review confirms the copy.
+- Before a workspace-wide cleanup, list what exists and what links to it, then preserve what exists nowhere else before deleting: bundles for unpushed commits and stashes, patches for real edits, archives for untracked files.
 
 ## Reusable material
 

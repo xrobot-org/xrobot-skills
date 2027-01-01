@@ -7,7 +7,7 @@ CMake presets are the build entry of every BSP: `cmake --preset <name>` configur
 ```bash
 git clone --recursive https://github.com/xrobot-org/bsp_stm32f103.git
 cd bsp_stm32f103
-pip install xrobot==1.0.1     # the version of the xrobot: pin in Modules/modules.yaml
+pip install xrobot==1.0.2     # example for a BSP with xrobot: 1.0.2 in Modules/modules.yaml
 xrobot setup
 cmake --preset debug
 cmake --build --preset debug
@@ -44,7 +44,7 @@ The CI images are public on GHCR and carry the vendor toolchains:
 
 ```bash
 docker run --rm -v "$PWD:/src" -w /src ghcr.io/xrobot-org/docker-image-hpm:main \
-  bash -c 'pip install xrobot==1.0.1 && xrobot setup && cmake --preset debug-flash-xip && cmake --build --preset debug-flash-xip'
+  bash -c 'pip install xrobot==1.0.2 && xrobot setup && cmake --preset debug-flash-xip && cmake --build --preset debug-flash-xip'
 ```
 
 - `ghcr.io/xrobot-org/docker-image-ch32-riscv:main` — the WCH RISC-V GCC toolchain, CMake and WCH's OpenOCD. One-shot build of the CH32 template:

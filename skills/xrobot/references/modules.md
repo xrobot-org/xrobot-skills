@@ -18,7 +18,7 @@ XRobot resolves module repositories, checks each one out at a locked commit, and
 The [bsp_stm32f103](https://github.com/xrobot-org/bsp_stm32f103) file (complete):
 
 ```yaml
-xrobot: 1.0.1
+xrobot: 1.0.2
 modules:
 - xrobot-org/BlinkLED@same-or-dev
 ```
@@ -26,7 +26,7 @@ modules:
 [bsp-dev-c](https://github.com/QDU-Robomaster/bsp-dev-c) requests its RoboMaster modules the same way (excerpt):
 
 ```yaml
-xrobot: 1.0.1
+xrobot: 1.0.2
 modules:
 - QDU-Robomaster/CMD@same-or-dev
 - QDU-Robomaster/Chassis@same-or-dev
@@ -38,9 +38,9 @@ modules:
 (excerpt.)
 
 - The only top-level keys are `xrobot` and `modules`.
-- `xrobot:` pins the XRobot tool version — a release number or a 40-digit commit. Install the pinned release (`pipx install xrobot==1.0.1` for the current pin); `xrobot --version` prints the installed one.
-- Each entry is one request: a string `owner/Repo@ref`, or a mapping with `id`, `ref` and `context_ref`. The ref may be a branch, a tag, a commit (7–40 hex digits), `refs/heads/...`, `refs/tags/...`, `same` or `same-or-dev`; without a ref, the repository's default branch is used.
-- `xrobot module add QDU-Robomaster/DR16` appends a request and writes `@same-or-dev` when no ref is given; `xrobot module remove` deletes one.
+- `xrobot:` pins the XRobot tool version — a release number or a 40-digit commit. Install the pinned release (`pipx install xrobot==1.0.2` for the current pin); `xrobot --version` prints the installed one.
+- Each entry is one request: a string `owner/Repo@ref`, a mapping with `id`, `ref` and `context_ref`, or a local module entry `- path: <dir>` (which resolves to `id: local/<folder>`). The ref for remote modules may be a branch, a tag, a commit (7–40 hex digits), `refs/heads/...`, `refs/tags/...`, `same` or `same-or-dev`; without a ref, the repository's default branch is used.
+- `xrobot module add QDU-Robomaster/DR16` appends a request and writes `@same-or-dev` when no ref is given; `xrobot module add --path <dir>` adds a local module (keeping it under `!/Modules/local/` in `.gitignore` and recording it in the `local:` section of `xrobot.lock`); `xrobot module remove local/<folder>` or `xrobot module remove <owner/Repo>` deletes one.
 
 ### The same-or-dev semantics
 
@@ -172,13 +172,13 @@ An IMU instance from [bsp-dev-c](https://github.com/QDU-Robomaster/bsp-dev-c) sh
 
 - An entry keys `module` (`owner/Repo`), `id` (a unique C++ identifier), `args` (an ordered list following the constructor: dependency parameters first, then configuration parameters with defaults), and optionally `template_args`.
 - Values: unquoted or single-quoted text is C++ code written as-is; double-quoted text is a C++ string literal; empty means unfilled, and generation reports the dependency candidates. YAML anchors, aliases and tags are rejected.
-- `settings.monitor_sleep_ms` is the sleep between monitor rounds. `constexprs` (with `constexpr_namespace` and `constexpr_includes`) define typed C++ constants that `args` can reference.
-- Prefer the editing commands: `xrobot instance add <owner/Repo>` writes an instance filled from the constructor defaults (dependency arguments stay unfilled, with the candidates printed; the default id is the lowercase module name plus `_<n>`, counting from 0, and `--id` sets another), `xrobot instance set ID PATH VALUE` replaces one value, `xrobot sync` adds and removes parameters after a module interface change, `xrobot format [--check]` normalizes the layout.
+- `settings.monitor_sleep_ms` is the sleep between monitor rounds. `settings.stoppable` (default `false`) switches `XRobotMain` to a stoppable form when `true`: `XROBOT_MAIN(running)` takes a `std::atomic<bool>&`, drops `[[noreturn]]`, constructs instances in aligned static byte storage, slices sleep in 20 ms steps while checking `running`, and destroys instances in reverse order via `std::destroy_at`. `constexprs` (with `constexpr_namespace` and `constexpr_includes`) define typed C++ constants that `args` can reference.
+- Prefer the editing commands: `xrobot instance add <owner/Repo>` writes an instance filled from the constructor defaults (dependency arguments stay unfilled, with the candidates printed; the default id is the lowercase module name plus `_<n>`, counting from 0, and `--id` sets another), `xrobot instance set ID PATH VALUE` replaces one value, `xrobot sync` adds and removes parameters after a module interface change, `xrobot format [--check]` normalizes the layout. Aggregate/struct field defaults preserve array dimensions/defaults, member pointers, and nested typed-empty `Inner{}`; when a field default references `this` or a non-static sibling member, automatic expansion is rejected — write explicit field values or `Param{}`.
 - BSPs with several products keep one config per file — for example a debug-oriented config with a minimal instance set next to a full-featured one (bsp-dev-c: `User/RobotConfig/hero.yaml`, `sentry.yaml`, ...). `xrobot gen -c <config>` selects a config and generates for it; without `-c`, the selected config (recorded in the header) or `User/xrobot.yaml` is used.
 
 ### What gen writes
 
-`xrobot gen` (also run by `xrobot setup`) reads the selected config, collects `XR_REGISTER(name, ...)` registrations from the entry source, and writes `User/xrobot_main.hpp`: module includes, one `static <Type> <id>(...)` per instance in config order, `[[noreturn]] static inline void XRobotMain(...)` taking the registered hardware names, and a monitor loop calling each instance's `OnMonitor()` followed by `LibXR::Thread::Sleep(monitor_sleep_ms)`. `#line` directives map compiler errors back to the YAML lines.
+`xrobot gen` (also run by `xrobot setup`) reads the selected config, collects `XR_REGISTER(name, ...)` registrations from the entry source, and writes `User/xrobot_main.hpp`: module includes, one `static <Type> <id>(...)` per instance in config order, `[[noreturn]] static inline void XRobotMain(...)` taking the registered hardware names, and a monitor loop calling each instance's `OnMonitor()` followed by `LibXR::Thread::Sleep(monitor_sleep_ms)`. With `settings.stoppable: true`, `XRobotMain` accepts `std::atomic<bool>& running`, omits `[[noreturn]]`, stores instances in aligned static byte storage, slices sleeps in 20 ms steps, and destroys instances in reverse order with `std::destroy_at`. `#line` directives map compiler errors back to the YAML lines.
 
 The header records its inputs and a digest; LibXR's CMake recomputes it during the build and stops with a stale-header message when a config, the entry source, or a module changed without regenerating:
 

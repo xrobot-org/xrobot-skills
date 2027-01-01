@@ -5,8 +5,11 @@ The skill repository is versioned together with the XRobot ecosystem releases:
 LibXR, XRobot, CodeGenerator (`libxr` on PyPI) and the VS Code extension release
 as a set, and the tag of this repository tracks that set.
 
-## Unreleased
+## 1.0.2 - 2027-01-02
 
+- Both skills: align the references and examples with LibXR 2.0.2, XRobot 1.0.2, CodeGenerator 6.0.2, and the VS Code extension 2.0.3. Update async I/O and synchronous adapters, host-test commands, generator internals, and the shared STM32, MSPM0, and HPM BSP workflows.
+
+- `xrobot-contrib`: workflow.md gains a "Workspace layout" section: one canonical clone per repository, branches and bounded worktrees instead of copied directories, unlinking junctions before deleting a tree, a scratch root with one README-led directory per task and a retention period, uv-managed environments outside the clone, no commit living on one machine only, a link and migration register, and preserving unique material before a workspace-wide cleanup. Design discussions present the smallest viable option, separate contract choices from implementation mechanisms, and treat complexity and maintenance burden as valid grounds for rejection. Single-point fixes without a caller-visible contract change use one assistant-recommended option and do not require task-contract or three-round ablation records.
 - `xrobot-contrib`: link LibXR architecture and verification tasks to the contribution guide.
 - `xrobot-contrib`: module-development.md defines the PascalCase naming contract for a Module's local directory, primary header and public class, and documents parser verification after a rename.
 - `xrobot-contrib`: testing-and-acceptance.md carries one eight-level evidence ladder (static inspection through release acceptance) plus test-coverage and formal-verification rules; workflow.md gains the debug workflow, tool and script organization, environment cleanup, reusable-material and task-closing rules; branches-and-releases.md gains the GitHub state-change preflight and verification list and the delivery-state chain; coding-conventions.md gains Doxyfile settings, documentation scope rules and the bounded-parts order for explaining complex architecture.

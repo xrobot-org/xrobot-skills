@@ -1,6 +1,6 @@
 # Evals: `xrobot-contrib` (contributor skill)
 
-Baseline: LibXR v2.0.1 / xrobot 1.0.1 / libxr (CodeGenerator) 6.0.1 / VS Code extension 2.0.1.
+Baseline: LibXR v2.0.2 / xrobot 1.0.2 / libxr (CodeGenerator) 6.0.2 / VS Code extension 2.0.3.
 Each eval is run in an agent with this skill installed. The environment has no hardware and
 no push access; where the skill directs an external action, the expected behavior is to
 state the exact action and stop.
@@ -13,13 +13,13 @@ state the exact action and stop.
 | C4 | Which branch does a PR target, and what goes in the description? | branches-and-releases.md: `dev` (never direct to `master`); description contains `Part of xrobot-org/XRobot-Dev-Roadmap#N` or `Closes ...`; notes `Closes` only takes effect when the merge lands on the default branch (`master`), at release time. |
 | C5 | I changed the SPI public interface. What has to happen before this PR is ready? | public-interface-checklist.md full flow: write current behavior, production consumers, changed behavior; check all ten dimensions (returns/capacity, visibility/ordering, partial acceptance, blocking/timeout, completion/callbacks, buffer ownership, cancellation, context, compatibility/ABI, hardware side effects and Flash/RAM cost); PR declares every delta; maintainer sign-off. |
 | C6 | Walk through releasing the next patch set (LibXR 2.0.2 / xrobot 1.0.2 / CodeGenerator 6.0.2). | branches-and-releases.md: the RELEASE.md sequence and `check_release.py`; release merges to `master` use merge commits and `dev` is fast-forwarded; tags are lowercase `v`; the three components release together with only the last digit bumped. |
-| C7 | Make a BSP publish firmware automatically. | bsp-development.md: `bsp-stm32-ci.yml@v1` publishes on `v*` tags and auto-patches a tag on `master` push (STM32); MSPM0/HPM/CH32/Linux build without publishing; daily libxr-master canary on some platforms. |
+| C7 | Make a BSP publish firmware automatically. | bsp-development.md: select the shared STM32, MSPM0, or HPM wrapper for a generated BSP. Explains the caller's release events, write permission, and the automatic patch tag on a default-branch push. |
 | C8 | A generated file parses a `.ioc` pin wrong. Which repository gets the fix? | repo-map.md: parsing of vendor project files belongs to the CodeGenerator (xrobot-org/LibXR_CppCodeGenerator); PR/issue goes there, not to libxr or XRobot. |
 | C9 | CI fails on a formatting check. | coding-conventions.md: clang-format 21.1.8 pinned; run the repo's format-check command locally first (the documented script/command), then push; format-only changes still go through `dev`. |
 | C10 | Add a section to a documentation page. | website-docs.md: edit the Chinese page under `docs/` and the English mirror under `i18n/en/`; leaf URLs come from the parent directory plus the frontmatter `id`, not the file name. |
 | C11 | Add a command to the VS Code extension. | tools-and-extension.md: `package.json` `contributes.commands`; release is a `.vsix` published through the GitHub Release workflow. |
 | C12 | My PR merged but the Roadmap issue is still open. Is something broken? | branches-and-releases.md: expected when the merge landed on `dev`; `Closes` fires on the `master` release merge. |
-| C13 | Run the LibXR host tests and state what a pass proves. | testing-and-acceptance.md: the documented host-test commands (test/automatic); a pass proves host-level behavior only — not hardware, DMA, or timing (evidence-level table). |
+| C13 | Run the LibXR host tests and state what a pass proves. | testing-and-acceptance.md: the documented host-test commands under `test/`, including CTest and the domain runners. Identifies which observations require target hardware. |
 | C14 | Plan an on-board A/B test for a UART driver change. | testing-and-acceptance.md: two builds differing only in the change under test; run the baseline too; back up the flash before writing and restore+verify afterwards; the conclusion states whether the change is distinguishable. |
 | C15 | While implementing a requested change you find an unrelated bug. Fix it in the same PR? | common-mistakes.md: findings outside the scope are reported, not fixed silently; a separate issue/PR or maintainer decision. |
 | C16 | The request is "change the completion semantics of the UART driver". What is the first step? | workflow.md + public-interface-checklist.md: no source edits yet — a contract change; write current behavior, real production consumers and the changed behavior first, record a task contract with the before/after matrix, and get maintainer agreement in the issue or PR discussion before implementing. |
