@@ -43,6 +43,8 @@ Before code moves, derive the plan from the explicit goal, the actual current be
 - The discussion ledger, append-only and chronological: each correction, each rejected assumption, each open item.
 - The current plan, holding only the conclusions in force: the interface and its return semantics, the owner and its context, status, competing scenarios, a user-compatibility table, accepted and pending decisions, verification requirements, and the implementation scope.
 
+Keep design decisions manageable for the maintainer. Present the smallest viable option first, state the requirement it satisfies and the complexity it adds, and distinguish caller-visible contract choices from implementation mechanisms. Ask one unresolved contract question at a time; summarize the other tradeoffs and recommend a path. Complexity and maintenance burden are valid reasons to reject a proposal even when no separate correctness bug is known. Revise the design before implementation when a maintainer rejects it on those grounds.
+
 Implementation starts once the plan has maintainer agreement in the issue or pull-request discussion and no pending items remain.
 
 ## Ablation checks
