@@ -52,7 +52,7 @@ Development PRs target `dev`; `master` receives release merges. Branch conventio
 
 ## VS Code extension
 
-The extension (VS Code `^1.90.0` in 2.0.3, `extensionKind: ["workspace"]`, TypeScript compiled to `out/extension.js`; Marketplace 2.0.2 shipped for XRobot 1.0 / CodeGenerator 6.0 and 2.0.3 adds `{path: <folder>}` local Module requests) contributes an activity-bar container with two views:
+The extension (`engines.vscode: "^1.90.0"`, `extensionKind: ["workspace"]`, TypeScript compiled to `out/extension.js`) contributes an activity-bar container with two views:
 
 - XRobot view — renders the JSON of `xrobot describe` for BSPs containing `Modules/modules.yaml`; every edit runs an `xrobot` command.
 - LibXR view — for STM32CubeMX (`.ioc`), MSPM0 (`.syscfg`), and HPM (`app.yaml` + `boards/*/*.hpmpc`) projects; shows `libxr_config.yaml` and the internal flash layout, and runs CodeGenerator commands.

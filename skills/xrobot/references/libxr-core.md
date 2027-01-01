@@ -168,7 +168,7 @@ thread.Create<LibXR::Semaphore*>(
     "worker", 512, LibXR::Thread::Priority::REALTIME);
 ```
 
-`Thread::Sleep(ms)` pauses the calling thread, and `Thread::SleepUntil(wakeup, period)` implements periodic loops from a persistent `MillisecondTimestamp`. Priorities `IDLE`, `LOW`, `MEDIUM`, `HIGH`, and `REALTIME` map onto the host scheduler; on the bare-metal `none` system layer they collapse to a single level. `Mutex`, `Semaphore`, and `Timer` round out the system layer (`LibXR::ASync` was removed in v2.0.2; hand off background work with `Semaphore::PostFromCallback` + `Thread` or coalesce non-blocking state-machine triggers with `SerializedService`).
+`Thread::Sleep(ms)` pauses the calling thread, and `Thread::SleepUntil(wakeup, period)` implements periodic loops from a persistent `MillisecondTimestamp`. Priorities `IDLE`, `LOW`, `MEDIUM`, `HIGH`, and `REALTIME` map onto the host scheduler; on the bare-metal `none` system layer they collapse to a single level. `Mutex`, `Semaphore`, and `Timer` round out the system layer; hand off background work with `Semaphore::PostFromCallback` + `Thread`, or coalesce non-blocking state-machine triggers with `SerializedService`.
 
 `LibXR::Timer` runs periodic callbacks at millisecond resolution:
 
@@ -205,9 +205,9 @@ Reference:
 
 ## Blocking, timeout, and completion for read/write calls
 
-UART exposes asynchronous `Read(data, done, in_isr)` and `Write(data, done, in_isr)` (`Fixed<Detail::UARTReadOp>` / `Fixed<Detail::UARTWriteOp>`, with underlying ports available through `.Read.Port()` and `.Write.Port()`). `done` is an optional `Callback<ErrorCode>` and can run inline or in the context that settles the request. `Read` returns an `AsyncRequest` whose `SubmitResult()` reports admission. A pending read can be cancelled with `Cancel()` on that receipt. `Write` returns an `ErrorCode` for admission and copies accepted bytes before returning. A read holds its destination through completion, including cancellation. A zero-length read waits for a nonempty queue and leaves the bytes in place.
+UART exposes asynchronous `Read(data, done, in_isr)` and `Write(data, done, in_isr)` (`Fixed<Detail::UARTReadOp>` / `Fixed<Detail::UARTWriteOp>`, with underlying ports available through `.Read.Port()` and `.Write.Port()`). `done` is an optional `Callback<ErrorCode>` and can run inline or in the context that settles the request. `Read` returns an 8-byte `AsyncRequest` handle whose `SubmitResult()` reports whether the request was accepted; `Cancel()` requests cancellation while the read is pending. `Write` returns an `ErrorCode` for admission and copies accepted bytes before returning. A read holds its destination through completion, including cancellation. A zero-length read waits for a nonempty queue and leaves the bytes in place.
 
-`MakeSync` (and its type aliases `Sync<&T::Member>`, `SyncTimed<&T::Member>`, `SyncOf<OpOrPort>`, `SyncTimedOf<OpOrPort>`) waits in task context only. Because `SyncCore` and `SyncOrderedCore` back the completion callback and are non-movable/non-copyable, keep a finite-timeout wrapper alive as a member or `static` object through any late completion. This example binds a UART read for serial use by one task, with a default deadline of 20 ms and a 100 ms override for one call:
+`MakeSync` (and its type aliases `Sync<&T::Member>`, `SyncTimed<&T::Member>`, `SyncOf<OpOrPort>`, `SyncTimedOf<OpOrPort>`) waits in task context only. Keep a `MakeSync` wrapper with a timeout in member or `static` storage rather than a local variable, because a timed-out write still finishes in the background and `SyncCore`/`SyncOrderedCore` back the completion callback. This example binds a UART read for serial use by one task, with a default deadline of 20 ms and a 100 ms override for one call:
 
 ```cpp
 #include <chrono>

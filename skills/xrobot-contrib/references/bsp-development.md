@@ -113,7 +113,7 @@ Add the XRobot layer by running `xrobot init` in the BSP root. It creates `Modul
 Two pins fix the toolchain, plus the submodule:
 
 - `xrobot:` — first line of `Modules/modules.yaml`, fixes the XRobot manager. Use the version or commit recorded by the BSP. `xrobot: 1.0.2` pins the baseline release.
-- `generator:` — first line of `User/libxr_config.yaml`, fixes the LibXR C++ CodeGenerator (PyPI package `libxr`). For a generated STM32 BSP on this release set, the beginning of `User/libxr_config.yaml` can look like this:
+- `generator:` — first line of `User/libxr_config.yaml`, fixes the LibXR C++ CodeGenerator (PyPI package `libxr`). For a generated STM32 BSP pinned to 6.0.2, the beginning of `User/libxr_config.yaml` can look like this:
 
   ```yaml
   generator: 6.0.2
@@ -218,7 +218,7 @@ Multi-product BSPs build one configuration at a time: run `xrobot gen -c User/Ro
 
 ### Shared STM32, MSPM0, and HPM workflows
 
-A generated BSP uses the wrapper matching its platform: `bsp-stm32-ci.yml@v1`, `bsp-mspm0-ci.yml@v1`, or `bsp-hpm-ci.yml@v1`. The wrappers supply the platform container, generated file list, and build defaults to `bsp-ci.yml`. The example uses `@v1` after the release tag move. Use the XRobot commit SHA for candidate CI. Example STM32 job:
+A generated BSP uses the wrapper matching its platform: `bsp-stm32-ci.yml@v1`, `bsp-mspm0-ci.yml@v1`, or `bsp-hpm-ci.yml@v1`. The wrappers supply the platform container, generated file list, and build defaults to `bsp-ci.yml`. The example references `@v1`; use the XRobot commit SHA when testing a candidate wrapper. Example STM32 job:
 
 ```yaml
 jobs:
@@ -265,7 +265,7 @@ The release job runs when a release is published, when a `v*` tag is pushed, or 
 - the configuration copy `<project>-<config>-<tag>.yaml`,
 - a reproducible `<project>-<config>-<tag>.tar.gz`,
 - `SHA256SUMS`,
-- `firmware-manifest.json` (schema 1: tag, commit, repository, project, tools, LibXR submodule commit, module commits from `xrobot.lock`'s `modules:` section — excluding `local:`, build sizes).
+- `firmware-manifest.json` (schema 1: tag, commit, repository, project, tools, LibXR submodule commit, module commits from the `modules:` section of `xrobot.lock`, excluding `local:`; build sizes).
 
 The release description is generated as a size table together with the tool versions. The calling workflow forwards the release triggers and grants the calling job `permissions: contents: write`.
 
