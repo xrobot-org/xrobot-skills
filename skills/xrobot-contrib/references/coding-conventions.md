@@ -42,14 +42,12 @@ All structures live in `src/structure/` (plus `src/utils/serialized_service.hpp`
 
 | Structure | Contract | Use when | Avoid when |
 | --- | --- | --- | --- |
-| `MPMCQueue<Payload>` | Bounded MPMC queue; fixed payload, trivially copyable and trivially destructible; byte-block moves, no internal `Payload*`. On a single core, a context preempted between claiming a cell and publishing it leaves transient (spurious) FULL/EMPTY for every other context, so callers must tolerate waiting or retrying later. `Size()` is an approximation under concurrency. | Task/thread producers and consumers that can wait or retry; large capacities; multi-core contention. | Loop-retries in an ISR; callers that treat enqueue success as given; interrupt read/write where a FULL can only drop data — use `SlotPool`; a high-priority RTOS task that spins on FULL/EMPTY — yield before retrying. |
 | `SlotPool<T>` | Fixed-size slots, each with an atomic state machine (`SLOT_FREE`/`SLOT_WRITING`/`SLOT_READY`/`SLOT_READING`, all CAS). `Acquire` returns `FULL` when nothing is free; `Publish` stamps a global publish sequence; `Take` picks the smallest sequence, `EMPTY` when none; `Release` cannot fail. A preempted operation holds only its own slot. Ordering is per-producer; no cross-producer global FIFO. `Acquire`/`Take` are O(N) scans. `Put`/`Get` wrappers require trivially copyable `T`. | A few to a few dozen slots shared between tasks and ISRs; multi-producer multi-consumer with ISR put/get. | NMI context; large pools; strict global FIFO ordering. |
 | `LatestSnapshot<T>` | Three-slot mailbox: one producer `Store`, one serial consumer `LoadLatest`; keeps the latest complete value. Consecutive stores overwrite an unread intermediate without touching the value being copied. `LoadLatest` returns whether a new value arrived. The handover relies on a lock-free `std::atomic<uint32_t>`; a second writer can tear values and corrupt slot ownership. | Freshness-wins consumers: sensor snapshots, setpoints, latest-state reads. | Queueing (older values are dropped by design); multiple producers or consumers; non-copyable `T`. |
 | `ObjectPool<Data>` | Reference-counted fixed slots. `Acquire` returns a move-only writable `Handle`; conversion to copyable read-only `ConstHandle` shares read access; the last release returns the slot. One in-flight `Acquire` per pool (no overlap or reentry; checked in debug builds); final release may run concurrently in tasks or ISRs and requires 32-bit CAS; construction and destruction stay outside ISR. Slots stay constructed for the pool lifetime; release neither destructs nor clears. The reference count tracks lifetime, and data synchronization stays the caller's job. | One buffer handed to one writer and many readers, such as frame publishing with read-only views. | Concurrent `Acquire` from several contexts; relying on release to reset or destroy the payload. |
 | `SPSCQueue<Data>` | Lock-free single-producer/single-consumer byte ring; internal capacity is `capacity + 1` (sentinel slot). Batch operations commit all-or-nothing (`FULL`/`EMPTY`). `ProduceWithWriter`/`ConsumeWithReader` advance only the FIFO prefix the callback wrote or read. `Reset` is a consumer-side discard and lets a concurrent producer continue. | One task/ISR producer facing one consumer, including ISR endpoints. | Multiple producers or consumers. |
 | `SerializedService` | Single-consumer serialization of progress events. `Invoke(events, in_isr, handler)` publishes event bits and the caller that takes the execution bit runs the handler until the drain ends; concurrent triggers coalesce into the active drain. Event bits mean "state needs rechecking" and carry no occurrence count. `Publish` only records bits. The handler throws no exceptions and blocks on no progress guarded by the same service. | Driving ISR/task-shared driver state machines, such as serial RX/TX progress shared between interrupts and tasks. | Counting semantics (how many times an event fired). |
 
-The plain `Queue` family (`basic_queue.hpp`) is a non-lock-free byte-ring FIFO; use it within a single execution context or behind an external lock.
 
 ## ReadPort / WritePort semantics
 
@@ -57,9 +55,10 @@ Full semantics: [RW semantics](https://xrobot.work/docs/adv_coding/core/adv-codi
 
 API shape:
 
-- `port(data, done, in_isr = false)` submits asynchronously with an optional `Callback<ErrorCode>`. ReadPort returns an `AsyncRequest` whose `SubmitResult()` gives admission status. WritePort returns the admission status directly.
-- `MakeSync` adapts the same operations for task-context waiting. Synchronous read cancellation settles before the output buffer can be reused. A timed-out write can stay queued, so its finite `MakeSync` wrapper must outlive late completion.
+- `port(data, done, in_isr = false)` submits asynchronously with an optional `Callback<ErrorCode>`. ReadPort returns an `AsyncRequest` whose `SubmitResult()` gives admission status (`Cancel()` cancels a pending read). WritePort returns the admission status directly.
+- `MakeSync` (and aliases `Sync`, `SyncTimed`, `SyncOf`, `SyncTimedOf`) adapts the same operations for task-context waiting. Keep `SyncCore` / `SyncOrderedCore` wrappers alive as member or `static` storage when a timed-out write can still complete later. Synchronous read cancellation settles before the output buffer can be reused.
 - A completion callback can run inline or in the completing context. Keep callback targets alive through settlement and expect reentry. The Pipe write path completes on admission.
+- `SPI` and `I2C` share buses through `Bus`: callers obtain `SPIDevice` / `I2CDevice` via `RegisterDevice(...)`. Full-duplex SPI buffers follow `SPI::HasValidBufferOverlap(read_data, write_data)`.
 
 Return codes:
 
@@ -113,7 +112,7 @@ DMA and cache:
 
 - Drivers own cache maintenance on their DMA paths; STM32 keeps helpers in `stm32_dcache.hpp`. USB OTG DMA on STM32 invalidates `hpcd->Setup` in `HAL_PCD_SetupStageCallback`, so the USB path needs no extra PCD MPU or linker relocation.
 - Keep DMA-capable storage aligned to the cache-line size with sizes in whole lines, so two buffers do not share a line. Alignment of generated DMA storage belongs to the generator layer; driver code adds its own maintenance around transfers.
-- HPM drivers call SDK register- and driver-level APIs directly; SDK `board.c` helpers (console pin setup, board pin-init clock ordering) stay at the BSP integration layer. The `driver/hpm/` directory of LibXR v2.0.2 includes DMA, GPIO, hardware ID, I2C, power, PWM, timebase, and USB device drivers. Consult the support matrix for coverage by SoC. The HPM errata and controller obligations (FGPIO E00037, MCAN bus-off recovery) are in the Platform contracts section of references/bsp-development.md.
+- HPM drivers call SDK register- and driver-level APIs directly; SDK `board.c` helpers (console pin setup, board pin-init clock ordering) stay at the BSP integration layer. The `driver/hpm/` directory of LibXR v2.0.2 includes DMA, GPIO, hardware ID, I2C, power, PWM, timebase, and USB device drivers. `HPMI2C` takes a cache-line-aligned `dma_buff` staging buffer at construction (sizing the async DMA read limit). `PWM::Polarity` uses `ACTIVE_HIGH` and `ACTIVE_LOW` (active-level duty fraction). Consult the support matrix for coverage by SoC. The HPM errata and controller obligations (FGPIO E00037, MCAN bus-off recovery) are in the Platform contracts section of references/bsp-development.md.
 
 ## C++20 baseline
 
@@ -146,7 +145,7 @@ git diff --check
 - Format the touched files with the pinned versions; run repo-wide checks only for repo-level style or layout changes.
 - The gate is per repository: the tools and versions above are LibXR's, and each other repository's CI names its own formatter and pinned version — read that repository's workflow files before running or claiming a format check there.
 
-CI (`.github/workflows/check.yml`) gates each PR with: a build matrix (Debug-ON, Release-ON and Release-OFF with Unix Makefiles, plus Debug-ON with Ninja, where ON/OFF is `LIBXR_DEV_ASSERT_BUILD`; each with `LIBXR_TEST_BUILD=ON`, then `ctest`), the clang-format job, a doxygen-warnings job (Doxygen 1.12.0 running `tools/check_doxygen_warnings.sh` against `doc/doxygen_warning_baseline.txt` — lower the baseline when a change removes warnings), and the cmake-format job.
+CI (`.github/workflows/check.yml`) gates each PR with: a build matrix (Debug-ON, Release-ON and Release-OFF with Unix Makefiles, plus Debug-ON with Ninja, where ON/OFF is `LIBXR_DEV_ASSERT_BUILD`; each with `LIBXR_TEST_BUILD=ON`, then `ctest`), an architecture-boundary job (`python3 tools/check_architecture.py` against `tools/architecture_baseline.json` — enforces layer boundaries across `src/`, `driver/`, and `system/`; ratchet down when removing legacy entries), the clang-format job, a doxygen-warnings job (Doxygen 1.12.0 running `tools/check_doxygen_warnings.sh` against `doc/doxygen_warning_baseline.txt` — lower the baseline when a change removes warnings), and the cmake-format job.
 
 ## Comments and Doxygen
 

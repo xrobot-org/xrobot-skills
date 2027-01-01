@@ -243,7 +243,7 @@ jobs:
         # ... one line per configuration
 ```
 
-(excerpt.) `default` maps to `User/xrobot.yaml`; every other name maps to `<config-dir>/<name>.yaml`. Further inputs of `bsp-stm32-ci.yml@v1`: `config-dir` (default `User/RobotConfig`), `toolchain` (default `cmake/starm-clang.cmake`), `build-type` (default `Release`), `presets` (for BSPs with multiple images), `release-configs` (the subset to publish; empty means all, or `default` when it is the only one), and `image` (default `ghcr.io/xrobot-org/docker-image-stm32:main`).
+(excerpt.) `default` maps to `User/xrobot.yaml`; every other name maps to `<config-dir>/<name>.yaml`. Further inputs of `bsp-stm32-ci.yml@v1`: `config-dir` (default `User/RobotConfig`), `toolchain` (default `cmake/starm-clang.cmake`), `build-type` (default `Release`), `presets` (for BSPs with multiple images), `release-presets` (subset of `presets` to publish), `release-configs` (the subset to publish; empty means all, or `default` when it is the only one), `canary-preset` (preset for the LibXR `master` canary), and `image` (default `ghcr.io/xrobot-org/docker-image-stm32:main`). Delegating via `jobs.bsp` prefixes GitHub status checks with `bsp /` (for example `build / bsp / check`).
 
 The check job:
 
@@ -265,7 +265,7 @@ The release job runs when a release is published, when a `v*` tag is pushed, or 
 - the configuration copy `<project>-<config>-<tag>.yaml`,
 - a reproducible `<project>-<config>-<tag>.tar.gz`,
 - `SHA256SUMS`,
-- `firmware-manifest.json` (schema 1: tag, commit, repository, project, tools, LibXR submodule commit, module commits, build sizes).
+- `firmware-manifest.json` (schema 1: tag, commit, repository, project, tools, LibXR submodule commit, module commits from `xrobot.lock`'s `modules:` section — excluding `local:`, build sizes).
 
 The release description is generated as a size table together with the tool versions. The calling workflow forwards the release triggers and grants the calling job `permissions: contents: write`.
 

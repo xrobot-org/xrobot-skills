@@ -58,13 +58,11 @@ Module CI — `module-ci.yml@v1` in the XRobot repository, called by each Module
 - The context branch is the pull request's target branch, `master` for tag pushes, and the current branch for every other event (feature-branch, `dev`, or `master` pushes, manual dispatch, schedules).
 - The `xrobot-ref` and `libxr-ref` inputs override when set; left empty they resolve to the context branch and fall back to `dev` when the repository has no branch of that name (same-or-dev semantics). `dependency-ref` defaults to `refs/heads/<context branch>`; the `xrobot` tool resolves same-or-dev for dependency Modules while resolving the lock.
 
-For this candidate, reference the XRobot workflow by the full commit SHA. The `@v1` examples apply after the release procedure advances that tag.
-
-BSP CI uses a platform wrapper in the XRobot repository: `bsp-stm32-ci.yml@v1`, `bsp-mspm0-ci.yml@v1`, or `bsp-hpm-ci.yml@v1`. All three call `bsp-ci.yml` with platform defaults.
+BSP CI uses a platform wrapper in the XRobot repository: `bsp-stm32-ci.yml@v1`, `bsp-mspm0-ci.yml@v1`, or `bsp-hpm-ci.yml@v1`. All three call `bsp-ci.yml` with platform defaults. Delegating through `jobs.bsp` prefixes GitHub status checks with `bsp /` (for example `build / bsp / check`).
 
 - The check job installs the tools pinned in `Modules/modules.yaml` and `User/libxr_config.yaml`, regenerates the files listed by the wrapper and compares them with the commit, checks line endings, runs `xrobot format --check`, and runs `xrobot setup --frozen` with context and release refs.
-- The shared release job runs when the caller forwards a published Release, a `v*` tag push, or a push to `master` or `main`. A default-branch push tags the next patch version, starting at `v1.0.0`. A commit that already carries a version tag is handled by the tag run. Outputs are the selected firmware and configuration files, a reproducible archive, `SHA256SUMS`, and `firmware-manifest.json`.
-- The shared workflow includes a LibXR `master` canary for callers that forward a schedule or manual dispatch. A BSP or template with a standalone build workflow follows its own triggers and publishing policy.
+- The shared release job runs when the caller forwards a published Release, a `v*` tag push, or a push to `master` or `main`. A default-branch push tags the next patch version, starting at `v1.0.0`. A commit that already carries a version tag is handled by the tag run. Outputs are the selected firmware (`release-presets` / `release-configs`) and configuration files, a reproducible archive, `SHA256SUMS`, and `firmware-manifest.json` (whose `modules` map reads `xrobot.lock`'s `modules:` section, excluding `local:`).
+- The shared workflow includes a LibXR `master` canary (`canary-preset`) for callers that forward a schedule or manual dispatch. A BSP or template with a standalone build workflow follows its own triggers and publishing policy.
 
 ## Coordinated release procedure
 
@@ -76,7 +74,7 @@ Before publishing, candidate commits are chosen on each repository's `dev` line 
 python tools/check_release.py --libxr ../libxr --xrobot . --codegen ../LibXR_CppCodeGenerator --record release-acceptance.json
 ```
 
-The check passes only when every checkout is clean and at the recorded commit, each package's `pyproject.toml` version equals the recorded version, both packages pin the recorded `xr-syntax` version, and all six checks are `pass`. The tool only compares; building, tagging, and publishing follow the steps below.
+The check passes only when every checkout is clean and at the recorded commit, each package's `pyproject.toml` version equals the recorded version, both packages pin the recorded `xr-syntax` version, and every core check (`automatic`, `backends`, `packages`, `docs`) is `pass`, with `modules` and `bsp` either `pass` or explicitly recorded as `"deferred: <reason>"` when the three core repositories release ahead of steps 5–6 downstream migration. A maintainer writes the 40-hex commits and check results in the record by hand; `tools/check_release.py` is read-only and never modifies the record, while building, tagging, and publishing follow the steps below.
 
 Release order — each step finds what it depends on already in place:
 

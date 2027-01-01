@@ -7,7 +7,7 @@ The site is a Docusaurus project in https://github.com/xrobot-org/xrobot-org.git
 ## Site layout
 
 - Chinese is the default locale: source pages live in `docs/` and their URLs carry no language prefix. English versions live in `i18n/en/docusaurus-plugin-content-docs/current/`, mirroring the `docs/` tree file by file, and are served under `/en/docs/...`. A documentation change updates both locations.
-- The docs plugin publishes 151 pages. Site pages outside the docs (`/`, `/qq`) and the static entries `/XRobot-Onboarding/` and `/libxr/` live in `src/pages/` and `static/`.
+- The docs plugin publishes 150 pages. Site pages outside the docs (`/`, `/qq`) and the static entries `/XRobot-Onboarding/` and `/libxr/` live in `src/pages/` and `static/`.
 - `trailingSlash` is disabled and `onBrokenLinks` is configured to throw: a broken internal link fails the build.
 
 Top-level documentation sections: `intro` / `quick_start` / `concept` / `about` (portals), `env_setup`, `basic_coding` (LibXR usage), `code_gen` (CodeGenerator), `proj_man` (XRobot), `adv_coding`, `xrusb`, `debug`, `perf`, and `con_guide` (contribution guides).
@@ -57,5 +57,5 @@ Because `onBrokenLinks` throws, the build doubles as a link check: a broken inte
 - Scope: the page documents one project only; other projects are linked to their own documentation.
 - Platform scope: a technical page names the platform its behavior belongs to, and tutorial examples build as written.
 - Commands and outputs: from real runs, with generic paths, labeled code blocks, and `$ ` prefixes where output follows.
-- Version references match the current release set (LibXR 2.0.2 / xrobot 1.0.2 / CodeGenerator 6.0.2 / extension 2.0.2) unless the page documents history explicitly.
+- Version references match the current release set (LibXR 2.0.2 / xrobot 1.0.2 / CodeGenerator 6.0.2 / extension 2.0.3) unless the page documents history explicitly.
 - `npm run build` passes from the repository root.

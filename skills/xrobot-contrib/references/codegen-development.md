@@ -72,7 +72,7 @@ Writing rules:
 - Byte stability is part of the contract: output is independent of `PYTHONHASHSEED`, written with LF, and repeats identically on unchanged inputs. A change that moves bytes for an unchanged project blocks the release.
 - A branch that parses a configuration and emits no object warns or counts. Silence is a defect in either direction: a configuration that yields neither an object nor a message, and an object the library cannot construct — a UART with TX pins assigned but no TX DMA enabled, an ADC enabled with no regular channel.
 - Signals without a LibXR driver are recorded for display instead of emitted: the HPM analyzer sorts UART, SPI, CAN, ACMP and a capture-input GPTMR into `Other` (the `Other` classification in `peripheral_analyzer_hpm.py`).
-- HPM emits native PWM objects for dedicated PWM outputs and GPTMR PWM objects for comparator outputs on parts without dedicated PWM (`peripheral_analyzer_hpm.py` and `generator_code_hpm.py`). HPM USB0 CDC generation requires the USBPHY pin pair and `USB.usb0.enable: true` in the generation settings.
+- HPM emits native PWM objects for dedicated PWM outputs and GPTMR PWM objects for comparator outputs on parts without dedicated PWM (`peripheral_analyzer_hpm.py` and `generator_code_hpm.py`), defaulting to `PWM::Polarity::ACTIVE_HIGH`. `HPMI2C` allocates a 64-byte cache-line-aligned DMA staging buffer (`I2C_DMA_ALIGN = 64`). HPM USB0 CDC generation requires the USBPHY pin pair and `USB.usb0.enable: true` in the generation settings.
 - The object-name check in `generator_code_stm32.py` covers C++ keywords and reserved identifiers, the CubeMX macros derived from GPIO labels, CMSIS/HAL macros and IRQ names, and identifiers the generated code already uses. Extend it together with the names the generated code introduces.
 
 Three regions belong to the user and survive regeneration:
@@ -140,7 +140,7 @@ Derive the work from the three existing platforms:
 
 ## Release
 
-- The PyPI package name is `libxr`; the version is 6.0.2, aligned with the coordinated release set (LibXR 2.0.2, XRobot 1.0.2, extension 2.0.2).
+- The PyPI package name is `libxr`; the version is 6.0.2, aligned with the coordinated release set (LibXR 2.0.2, XRobot 1.0.2, extension 2.0.3).
 - The dependency `xr-syntax==0.3.0` is pinned with `==`; coordinated releases keep the same xr-syntax version across both Python packages.
 - `pyproject.toml` must already carry the release version when the tag is created; the `release-version` CI job enforces tag and version equality.
 - The publish job runs on release events only, after lint, target tests, and the build matrix pass, and uploads through Trusted Publishing.

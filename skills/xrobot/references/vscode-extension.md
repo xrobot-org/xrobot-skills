@@ -11,7 +11,7 @@ Both views refresh on changes to `*.ioc`, `*.syscfg`, `app.yaml`, `boards/*/*.hp
 
 ## Installation and requirements
 
-Install "XRobot" from the VS Code Marketplace (https://marketplace.visualstudio.com/items?itemName=XRobot.xrobot), or download the `.vsix` from the repository's GitHub Releases and use "Install from VSIX".
+Install "XRobot" from the VS Code Marketplace (https://marketplace.visualstudio.com/items?itemName=XRobot.xrobot; 2.0.2 is live for XRobot 1.0 / CodeGenerator 6.0, and 2.0.3 adds `{path: <folder>}` local Module requests and lowers the engine floor to VS Code `^1.90.0` for VS Code and Open VSX derivatives), or download the `.vsix` from the repository's GitHub Releases and use "Install from VSIX".
 
 - XRobot view: the `xrobot` CLI (1.0 line; the baseline is 1.0.2, and the project's `xrobot:` pin names the version to install) and `git`.
 - LibXR view: the `libxr` CLI (6.0 line; baseline 6.0.2). The pin layout depends entirely on `libxr pins -d . -f json`, so install a libxr release that carries that subcommand — the release pinned by the project (`generator:` in `User/libxr_config.yaml`), e.g. `pipx install libxr==6.0.2`.
@@ -20,7 +20,7 @@ Install "XRobot" from the VS Code Marketplace (https://marketplace.visualstudio.
 
 ## Commands
 
-Command ids and palette titles from `package.json` (extension 2.0.2). The five marked hidden are excluded from the Command Palette and back the views' own buttons and context menus:
+Command ids and palette titles from `package.json` (extension 2.0.3). The five marked hidden are excluded from the Command Palette and back the views' own buttons and context menus:
 
 | Command id | Palette title | Notes |
 | --- | --- | --- |

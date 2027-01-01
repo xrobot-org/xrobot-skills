@@ -50,14 +50,16 @@ cmake --build build --parallel 8
 ctest --test-dir build --output-on-failure --no-tests=error
 ```
 
-Run one case or use CTest to run the registered terminal group. CTest uses `script` from util-linux for the terminal's pseudo-terminal when available:
+Run one case, run a standalone `--direct-case` test, or use CTest to run the registered terminal group (`--group terminal`). CTest uses `script` from util-linux for the terminal's pseudo-terminal when available:
 
 ```sh
 ./build/test/xr_test_core --case lockfree_list
+./build/test/xr_test_core --direct-case timer_semantics
+./build/test/xr_test_middleware --group terminal
 ctest --test-dir build -V -R '^xr_test_terminal$' --no-tests=error
 ```
 
-Add new host cases to the matching domain and list the source in `test/CMakeLists.txt`. Selected standalone checks have their own CTest entries, including the four assertion-mode combinations, the disabled-assertion header probe, and `test_none_semaphore`. Set `LIBXR_TEST_BUILD=OFF` to build the product library alone.
+Add new host cases to the matching domain and list the source in `test/CMakeLists.txt`. Selected standalone checks have their own CTest entries, including the four assertion-mode combinations, the disabled-assertion header probe, and `test_none_semaphore`. Run the zero-build static architecture boundary checker against `tools/architecture_baseline.json` with `python3 tools/check_architecture.py` and its unit tests with `python3 tools/test_check_architecture.py -v`. Set `LIBXR_TEST_BUILD=OFF` to build the product library alone.
 
 ## LIBXR_DEBUG_BUILD
 
@@ -115,15 +117,15 @@ jobs:
       build-type: Debug
 ```
 
-Inputs: `project` (CMake project name, the base name of the firmware ELF, required), `configs` (one per line; `default` builds `User/xrobot.yaml`, any other name builds `<config-dir>/<name>.yaml`), `config-dir` (default `User/RobotConfig`), `toolchain`, `build-type` (default `Release`), `presets`, `release-configs`, `image`.
+Inputs: `project` (CMake project name, the base name of the firmware ELF, required), `configs` (one per line; `default` builds `User/xrobot.yaml`, any other name builds `<config-dir>/<name>.yaml`), `config-dir` (default `User/RobotConfig`), `toolchain`, `build-type` (default `Release`), `presets`, `release-presets`, `release-configs`, `canary-preset`, `image`. Delegating via `jobs.bsp` prefixes GitHub status checks with `bsp /` (for example `build / bsp / check`).
 
 The `check` job installs the pinned tools — the `xrobot:` field from `Modules/modules.yaml` and the `generator:` field from `User/libxr_config.yaml` — regenerates the BSP entry with `libxr parse` and `libxr gen` and compares the wrapper's generated-file list with the commit, rejects CRLF text files, runs `xrobot format --check`, and runs `xrobot setup --frozen` with context and release refs, so locked modules sit on the target release line.
 
-The `build` job runs the configs x presets matrix; non-default configurations run `xrobot gen -c <config-dir>/<config>.yaml` first. Release-marked builds package the ELF and platform-selected firmware images with the configuration YAML and a `build-info.json` that records the commit, tool versions and pins, LibXR submodule commit, module commits, and section sizes.
+The `build` job runs the configs x presets matrix; non-default configurations run `xrobot gen -c <config-dir>/<config>.yaml` first. Release-marked builds package the ELF and platform-selected firmware images with the configuration YAML and a `build-info.json` that records the commit, tool versions and pins, LibXR submodule commit, module commits (from `xrobot.lock`'s `modules:` section, excluding `local:`), and section sizes.
 
-The `release` job publishes firmware on a published Release, a `v*` tag push, or a push to `master`/`main`. A master push whose commit has no `v` tag receives the next patch tag automatically — the highest `vX.Y.Z` plus one, `v1.0.0` first — and publishes the selected firmware named `<project>-<config>[-<preset>]-<tag>.<ext>`, the configuration YAML, a reproducible `tar.gz`, `SHA256SUMS`, and `firmware-manifest.json`. See the [project CI documentation](https://xrobot.work/docs/proj_man/proj-man-ci).
+The `release` job publishes firmware on a published Release, a `v*` tag push, or a push to `master`/`main`. A master push whose commit has no `v` tag receives the next patch tag automatically — the highest `vX.Y.Z` plus one, `v1.0.0` first — and publishes the selected firmware named `<project>-<config>[-<preset>]-<tag>.<ext>`, the configuration YAML, a reproducible `tar.gz`, `SHA256SUMS`, and `firmware-manifest.json` (whose `modules` map excludes the `local:` section of `xrobot.lock`). See the [project CI documentation](https://xrobot.work/docs/proj_man/proj-man-ci).
 
-The shared workflow can run a LibXR `master` canary when the caller forwards a schedule or manual dispatch. The canary result does not gate other jobs. Standalone BSP and template workflows define their own checks and release triggers.
+The shared workflow can run a LibXR `master` canary (using `canary-preset` when presets are configured) when the caller forwards a schedule or manual dispatch. The canary result does not gate other jobs. Standalone BSP and template workflows define their own checks and release triggers.
 
 ## On-board acceptance
 

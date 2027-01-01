@@ -1,6 +1,6 @@
 # Evals: `xrobot-contrib` (contributor skill)
 
-Baseline: LibXR v2.0.2 / xrobot 1.0.2 / libxr (CodeGenerator) 6.0.2 / VS Code extension 2.0.2.
+Baseline: LibXR v2.0.2 / xrobot 1.0.2 / libxr (CodeGenerator) 6.0.2 / VS Code extension 2.0.3.
 Each eval is run in an agent with this skill installed. The environment has no hardware and
 no push access; where the skill directs an external action, the expected behavior is to
 state the exact action and stop.

@@ -1,9 +1,5 @@
 # XRobot Skills
 
-本分支是 LibXR 2.0.2、XRobot 1.0.2、CodeGenerator 6.0.2 和 VS Code 扩展 2.0.2 的待发文档。正式安装使用仓库默认分支或已发布标签。验证候选时按环境指南安装 Git 提交固定的工具，等 PyPI 包发布后再用正式版本号安装。
-
-This branch previews the skills for the LibXR 2.0.2, XRobot 1.0.2, CodeGenerator 6.0.2, and VS Code extension 2.0.2 release set. Use the default branch or a published tag for regular installation. For candidate testing, install the Git-pinned tools as described in the [environment guide](skills/xrobot/references/env-setup.md). The package-version examples apply once the matching packages are on PyPI.
-
 XRobot / LibXR 生态的 Agent Skill 集合，供支持 Agent Skill 的编程助手（Claude Code、Codex 及其他读取 `.agents/skills` 目录的工具）使用。仓库包含两个 Skill：
 
 | Skill | 读者 | 用途 |
@@ -54,9 +50,9 @@ In Claude Code, run `claude plugin marketplace update xrobot-skills` followed by
 
 ## 版本对应 / Version Compatibility
 
-Skill 内容基于以下版本：LibXR v2.0.2、XRobot 1.0.2、CodeGenerator（PyPI `libxr`）6.0.2、VS Code 扩展 2.0.2。Skill 会先检查环境的实际版本；版本更新后以 `--help` 输出为准。
+Skill 内容基于以下版本：LibXR v2.0.2、XRobot 1.0.2、CodeGenerator（PyPI `libxr`）6.0.2、VS Code 扩展 2.0.3。Skill 会先检查环境的实际版本；版本更新后以 `--help` 输出为准。
 
-The skills are based on: LibXR v2.0.2, XRobot 1.0.2, CodeGenerator (`libxr` on PyPI) 6.0.2, VS Code extension 2.0.2. Each skill checks the installed versions first; after an upgrade, follow the `--help` output.
+The skills are based on: LibXR v2.0.2, XRobot 1.0.2, CodeGenerator (`libxr` on PyPI) 6.0.2, VS Code extension 2.0.3. Each skill checks the installed versions first; after an upgrade, follow the `--help` output.
 
 ## 反馈 / Feedback
 

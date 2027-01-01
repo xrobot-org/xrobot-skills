@@ -45,13 +45,13 @@ topic.Publish(att);
 
 Other code reaches the same topic by name: `Topic::Find("imu/attitude")` returns the existing topic, `Topic::FindOrCreate<Attitude>("imu/attitude")` creates it on first use, and `Topic::WaitTopic("imu/attitude", timeout)` blocks a thread until the topic appears. Publishing from an interrupt or a callback goes through `PublishFromCallback(att, in_isr)`.
 
-Subscribers come in four kinds, enumerated by `Topic::SuberType`: `SYNC` waits synchronously for the next publication, `ASYNC` keeps a local buffer, `QUEUE` forwards publications into a queue, and `CALLBACK` runs a callback per publication. `topic.RegisterCallback(cb)` attaches a callback in the `CALLBACK` style. A topic created with `multi_publisher = false` (the default) has one publishing context; with `multi_publisher = true` several tasks share it and the topic serializes publishers.
+Subscribers come in three kinds, enumerated by `Topic::SuberType`: `SYNC` waits synchronously for the next publication, `ASYNC` keeps a local buffer, and `CALLBACK` runs a callback per publication. `topic.RegisterCallback(cb)` attaches a callback. When every publication must be buffered, the callback can forward it into an application-owned `SPSCQueue` for one publisher and one consumer, or a `SlotPool` when several publishers or consumers share the queue. A topic created with `multi_publisher = false` (the default) has one publishing context; with `multi_publisher = true` several tasks share it and the topic serializes publishers.
 
 The most recent value stays with the application: a consumer that polls for the newest attitude pairs the topic with a latest-value mailbox (see [containers.md](containers.md)), while the topic delivers each publication as it happens.
 
 Reference:
 
-- [Message: Topic](https://xrobot.work/docs/basic_coding/middleware/message/message-topic) — creation, publish semantics, the four subscriber kinds.
+- [Message: Topic](https://xrobot.work/docs/basic_coding/middleware/message/message-topic) — creation, publish semantics, the three subscriber kinds.
 - [Topic design](https://xrobot.work/docs/adv_coding/middleware/adv-coding-middleware-topic-design) — why the subscriber kinds exist and how dispatch works.
 - [Message system](https://xrobot.work/docs/basic_coding/middleware/message) — packet server and Linux shared topics.
 
@@ -168,7 +168,7 @@ thread.Create<LibXR::Semaphore*>(
     "worker", 512, LibXR::Thread::Priority::REALTIME);
 ```
 
-`Thread::Sleep(ms)` pauses the calling thread, and `Thread::SleepUntil(wakeup, period)` implements periodic loops from a persistent `MillisecondTimestamp`. Priorities `IDLE`, `LOW`, `MEDIUM`, `HIGH`, and `REALTIME` map onto the host scheduler; on the bare-metal `none` system layer they collapse to a single level. `Mutex`, `Semaphore`, and `ASync` round out the system layer.
+`Thread::Sleep(ms)` pauses the calling thread, and `Thread::SleepUntil(wakeup, period)` implements periodic loops from a persistent `MillisecondTimestamp`. Priorities `IDLE`, `LOW`, `MEDIUM`, `HIGH`, and `REALTIME` map onto the host scheduler; on the bare-metal `none` system layer they collapse to a single level. `Mutex`, `Semaphore`, and `Timer` round out the system layer (`LibXR::ASync` was removed in v2.0.2; hand off background work with `Semaphore::PostFromCallback` + `Thread` or coalesce non-blocking state-machine triggers with `SerializedService`).
 
 `LibXR::Timer` runs periodic callbacks at millisecond resolution:
 
@@ -193,7 +193,7 @@ The working set for application code:
 
 - An interrupt hands data off and returns. Non-blocking exchanges run there: `LatestSnapshot::Store`, `SlotPool` `Put`/`Get`, `Event::ActiveFromCallback`, `Topic::PublishFromCallback`, and driver `Read`/`Write` calls with the captured `in_isr` context, with or without a completion callback.
 - Waiting happens in threads. `MakeSync` runs in thread context only; an interrupt keeps to non-blocking calls and skips loop retries and mutexes.
-- An `MPMCQueue` shared with an interrupt reports transient `FULL`/`EMPTY` while a preempted operation is mid-handover (details in [containers.md](containers.md)).
+- `SlotPool` isolates an interrupted producer or consumer to its own slot, so `FULL`/`EMPTY` observed from an interrupt reflects the actual pool state (details in [containers.md](containers.md)).
 - Callbacks reached through the `*FromCallback` entry points receive the `in_isr` flag; the same body serves both contexts.
 - Critical sections stay short and local: registers and atomics inside, callbacks and queue or transfer operations outside.
 - `ObjectPool` serves interrupts on platforms with 32-bit CAS; pool construction and destruction run outside interrupt context.
@@ -205,9 +205,9 @@ Reference:
 
 ## Blocking, timeout, and completion for read/write calls
 
-UART exposes asynchronous `Read(data, done, in_isr)` and `Write(data, done, in_isr)`. `done` is an optional `Callback<ErrorCode>` and can run inline or in the context that settles the request. `Read` returns an `AsyncRequest` whose `SubmitResult()` reports admission. A pending read can be cancelled using that receipt. `Write` returns an `ErrorCode` for admission and copies accepted bytes before returning. A read holds its destination through completion, including cancellation. A zero-length read waits for a nonempty queue and leaves the bytes in place.
+UART exposes asynchronous `Read(data, done, in_isr)` and `Write(data, done, in_isr)` (`Fixed<Detail::UARTReadOp>` / `Fixed<Detail::UARTWriteOp>`, with underlying ports available through `.Read.Port()` and `.Write.Port()`). `done` is an optional `Callback<ErrorCode>` and can run inline or in the context that settles the request. `Read` returns an `AsyncRequest` whose `SubmitResult()` reports admission. A pending read can be cancelled with `Cancel()` on that receipt. `Write` returns an `ErrorCode` for admission and copies accepted bytes before returning. A read holds its destination through completion, including cancellation. A zero-length read waits for a nonempty queue and leaves the bytes in place.
 
-`MakeSync` waits in task context. This example binds a UART read for serial use by one task, with a default deadline of 20 ms and a 100 ms override for one call:
+`MakeSync` (and its type aliases `Sync<&T::Member>`, `SyncTimed<&T::Member>`, `SyncOf<OpOrPort>`, `SyncTimedOf<OpOrPort>`) waits in task context only. Because `SyncCore` and `SyncOrderedCore` back the completion callback and are non-movable/non-copyable, keep a finite-timeout wrapper alive as a member or `static` object through any late completion. This example binds a UART read for serial use by one task, with a default deadline of 20 ms and a 100 ms override for one call:
 
 ```cpp
 #include <chrono>
@@ -230,7 +230,7 @@ LibXR::ErrorCode ReadByte(LibXR::UART& uart, std::uint8_t& byte, bool first_byte
 
 With no duration, `MakeSync` waits indefinitely. A read that times out returns after the receive path has stopped touching the destination. For a finite UART write, keep the wrapper alive through any late completion: accepted bytes can still be sent after `TIMEOUT`. UART write completion means the backend accepted the bytes at its storage boundary. It can precede transmission on the wire.
 
-`SPIDevice` and `I2CDevice` submit through shared bus slots, with buffers borrowed through physical completion. A finite `MakeSync` wait can time out while the transfer is pending. An active transfer runs to physical completion before the synchronous call returns.
+`SPI` and `I2C` share their bus through `Bus`: obtain an `SPIDevice` or `I2CDevice` via `RegisterDevice(...)` and submit through those device handles, with buffers borrowed through physical completion. A finite `MakeSync` wait can time out while the transfer is pending. An active transfer runs to physical completion before the synchronous call returns.
 
 Reference:
 
@@ -253,15 +253,16 @@ Reference: [Assertions](https://xrobot.work/docs/basic_coding/core/core-assert),
 
 ## PowerManager and the power command
 
-`PowerManager` is the abstract base for platform power control with `Reset()`, `Shutdown()`, and `JumpToBootloader()`; platforms without a bootloader entry fall back to `Reset()` for the jump. `RegisterCommand(ramfs)` mounts a `power` command in the RamFS root:
+`PowerManager` is the abstract base for platform power control with `Reset()`, `Shutdown()`, `JumpToBootloader()` (`final`), `JumpToApp(addr)`, and `HasBootloader()`. `JumpToBootloader()` calls the weak `extern "C" void libxr_jump_to_bootloader(void)` hook when defined (calling `Reset()` if the hook returns); otherwise it falls back to the platform bootloader entry or `Reset()`. `JumpToApp(addr)` invokes the external jump hook or `EnterApp(addr)` when supported, otherwise returning `ErrorCode::NOT_SUPPORT`. `RegisterCommand(ramfs)` mounts a `power` command in the RamFS root:
 
 ```text
 power reset        -> Reset()
 power shutdown     -> Shutdown()
-power bootloader   -> JumpToBootloader()
+power bootloader   -> JumpToBootloader()   (registered when HasBootloader() is true)
+power app          -> JumpToApp(addr)      (registered when HasApp() is true)
 ```
 
-`power` with a missing or unknown argument prints `usage: power reset|shutdown|bootloader` and returns -1. `CheckBootloaderPin(pin, level)` reads a GPIO once and calls `JumpToBootloader()` when the pin reads `level`; call it early at startup, and drive or pull the pin deliberately — a floating pin can match by accident.
+`power` with a missing, unsupported, or unknown argument prints the active usage line (`usage: power reset|shutdown[|bootloader][|app]`) and returns -1. `CheckBootloaderPin(pin, level)` checks `HasBootloader()` first, reads a GPIO once, and calls `JumpToBootloader()` when the pin reads `level`; call it early at startup, and drive or pull the pin deliberately — a floating pin can match by accident.
 
 Reference: [Driver: Power](https://xrobot.work/docs/basic_coding/driver/power), [Middleware: Terminal](https://xrobot.work/docs/basic_coding/middleware/terminal).
 

@@ -107,6 +107,21 @@ Retries follow the verification budget: each one changes a material condition or
 - Keep rollback material until the new path passes acceptance; the last known-good artifact stays.
 - End with `git status --short --branch`, the relevant process and port checks, and a list of the artifacts kept on purpose.
 
+## Workspace layout
+
+A workspace stays clean when each kind of file has one place before the first file of that kind is created.
+
+- One workspace root holds the clones. Each repository has one canonical clone. A copy of a clone under a name such as `-backup`, `-copy` or `-v2` is not created: the copy and its original drift apart, and unpushed work in either is easy to lose.
+- Experiments and parallel attempts use branches. When two states must exist on disk at once, one `git worktree` per branch lives in a dedicated worktrees directory outside the clones, with a short note beside it (owner, date, purpose). A repository keeps at most three. A worktree is removed after its branch merges or is abandoned, once its unmerged commits are pushed or bundled.
+- Deleting a worktree, or any tree that may contain junctions or symlinks, starts with unlinking them. On Windows a recursive delete follows a junction into its target, and `git worktree remove --force` does the same. Check as well that no link elsewhere points into the tree.
+- Scratch files of a task (captures, logs, one-off scripts, staged downloads) live in one scratch root under a dated task directory, one directory per task, each opening with a short README (purpose, owner, date, status, retention) and separating work files from results. Repositories, the home directory and a drive root stay free of them, and the scratch root holds no loose files. Closing a task records its durable results in the project's knowledge base; what remains is archived with a manifest or deleted after the retention date.
+- Build output is ignored by git and excluded from archives and backups. Where the project's presets allow it, builds go outside the source tree.
+- A Python environment is created from a lock or requirements file kept in the repository, stored outside the clone (with `uv`, through `uv venv <path>` or `UV_PROJECT_ENVIRONMENT`), and never committed. Large packages do not go into the global interpreter. An environment unused for sixty days is removed and recreated on demand.
+- No commit lives on one machine only. Before a task ends, each branch with unpushed commits is pushed to a remote or written to a `git bundle` in a backup location. A new repository gets a private remote when it is created.
+- Large data and logs live in a data root with a README and a manifest. They are not placed inside a repository and are not copied into the backups of one.
+- Every junction or symlink is recorded with its link, target, reason and a review date. Moving a directory to another disk is a migration, not a cleanup: it needs a manifest and a review date, and the source is removed only after the review confirms the copy.
+- Before a workspace-wide cleanup, list what exists and what links to it, then preserve what exists nowhere else before deleting: bundles for unpushed commits and stashes, patches for real edits, archives for untracked files.
+
 ## Reusable material
 
 - Promote repeated command logic into a repository-owned tool when the task's scope allowlist includes it; otherwise report it as a follow-up.

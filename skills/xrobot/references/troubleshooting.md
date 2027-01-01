@@ -32,8 +32,7 @@ Look up the failure in this table first; each entry it points to is a Check → 
 | the DAC pin never leaves its initial voltage | A DAC output stays at the initial voltage |
 | watchdog resets under load | The independent watchdog resets the board while the firmware is busy |
 | waits misbehave after long uptime or a huge timeout | Waiting misbehaves after long uptime or with a very large timeout |
-| a depth-one queue asserts at startup or drops the newest message | A one-slot MPMCQueue asserts at startup or loses the newest message |
-| CRC results go wrong once several threads run | CRC results turn wrong in a multithreaded program |
+| CRC results go wrong once several threads run (LibXR <= v2.0.1) | CRC results turn wrong in a multithreaded program on LibXR v2.0.1 and earlier |
 | **Flashing and boot** | |
 | HPM ROM ISP download does not work | Downloading through an HPM ROM ISP does not work |
 | UART bootloader (BSL) flashing never connects | Flashing an MSPM0 over the UART bootloader never connects |
@@ -330,34 +329,18 @@ Fix:
 
 Links: https://xrobot.work/docs/basic_coding/core/core-time, https://xrobot.work/docs/basic_coding/system/timer, https://xrobot.work/docs/basic_coding/system/thread
 
-## A one-slot MPMCQueue asserts at startup or loses the newest message
+## CRC results turn wrong in a multithreaded program on LibXR v2.0.1 and earlier
 
-The multi-producer multi-consumer queue requires a capacity above one.
-
-Check:
-
-1. The declared capacity: `MPMCQueueBase` asserts `capacity_ > 1` when the queue is constructed, so a build with `LIBXR_DEBUG_BUILD` defined stops at startup on a one-slot queue. Without that flag the expression is evaluated and its result discarded: the next push overwrites an element nobody popped, and a consumer then waits on a slot that has already moved on.
-2. The intent behind a depth of one: latest-value handoff — one producer publishing, one consumer polling the newest value — belongs to `LatestSnapshot`, which skips intermediate values by design; slots shared with interrupts belong to `SlotPool`.
-3. Ported code: a queue type replaced in place keeps the old single-slot capacity and inherits the violation.
-
-Fix:
-
-- Give the queue a real capacity of at least two, or move the latest-value pattern onto `LatestSnapshot` and the interrupt-shared pattern onto `SlotPool` (selection table: references/containers.md).
-
-Links: https://xrobot.work/docs/basic_coding/structure/mpmc_queue, https://xrobot.work/docs/basic_coding/structure/latest_snapshot, https://xrobot.work/docs/basic_coding/structure/slot_pool
-
-## CRC results turn wrong in a multithreaded program
-
-At the baseline version, the CRC lookup tables are built lazily on first use and the build is not synchronized.
+In LibXR v2.0.2 (`src/utils/crc.hpp`), `CRC8`, `CRC16`, `CRC32`, and `CRC64` generate their 256-entry lookup tables at compile time (`static constexpr std::array`) in read-only memory, so multithreaded calls are race-free without warm-up. On LibXR v2.0.1 and earlier, the CRC lookup tables were built lazily on first use without synchronization.
 
 Check:
 
-1. Whether two threads can reach CRC8, CRC16, CRC32 or CRC64 for the first time at the same moment. The build fills the table in place and sets the initialized flag last, so a racing first call leaves a corrupted table that the process keeps for its whole life — every later result of that CRC is wrong, including for the thread that won the race.
-2. Who calls first: logging, packet encoding, and flash-image validation all touch the tables, so the corruption can appear long after startup and far from its cause.
+1. Inspect `Middlewares/Third_Party/LibXR/src/utils/crc.hpp` (or the LibXR submodule tag). If `TABLE` is `static constexpr std::array`, the table is immutable and any mismatch comes from input length, polynomial choice, or caller buffer lifetime rather than table initialization.
+2. On legacy `<= v2.0.1` trees where the table is populated at runtime with an `inited` flag, two threads reaching `CRC8`/`CRC16`/`CRC32`/`CRC64` first at the same moment corrupt the in-place table for the rest of the process lifetime.
 
 Fix:
 
-- Compute one CRC value from a single thread before the threads that use the utility start; the damage is per process, so one warm-up call covers every later user of that CRC.
+- Upgrade LibXR to v2.0.2 (compile-time `constexpr` tables), or on a pinned `<= v2.0.1` firmware run one single-threaded warm-up CRC calculation before starting worker threads.
 
 Links: https://xrobot.work/docs/basic_coding/utils/crc
 

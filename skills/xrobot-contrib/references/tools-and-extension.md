@@ -2,7 +2,7 @@ When to read this: developing the XRobot CLI tool or the XRobot VS Code extensio
 
 # XRobot tool and VS Code extension development
 
-Versions: XRobot `v1.0.2` (https://github.com/xrobot-org/XRobot) and extension `v2.0.2` (https://github.com/xrobot-org/xrobot-vscode-extension, extension id `XRobot.xrobot`). Re-check commands against the tag in use.
+Versions: XRobot `v1.0.2` (https://github.com/xrobot-org/XRobot) and extension `v2.0.3` (https://github.com/xrobot-org/xrobot-vscode-extension, extension id `XRobot.xrobot`). Re-check commands against the tag in use.
 
 ## XRobot tool
 
@@ -52,7 +52,7 @@ Development PRs target `dev`; `master` receives release merges. Branch conventio
 
 ## VS Code extension
 
-The extension (VS Code `^1.108.0`, `extensionKind: ["workspace"]`, TypeScript compiled to `out/extension.js`) contributes an activity-bar container with two views:
+The extension (VS Code `^1.90.0` in 2.0.3, `extensionKind: ["workspace"]`, TypeScript compiled to `out/extension.js`; Marketplace 2.0.2 shipped for XRobot 1.0 / CodeGenerator 6.0 and 2.0.3 adds `{path: <folder>}` local Module requests) contributes an activity-bar container with two views:
 
 - XRobot view — renders the JSON of `xrobot describe` for BSPs containing `Modules/modules.yaml`; every edit runs an `xrobot` command.
 - LibXR view — for STM32CubeMX (`.ioc`), MSPM0 (`.syscfg`), and HPM (`app.yaml` + `boards/*/*.hpmpc`) projects; shows `libxr_config.yaml` and the internal flash layout, and runs CodeGenerator commands.

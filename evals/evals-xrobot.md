@@ -1,6 +1,6 @@
 # Evals: `xrobot` (end-user skill)
 
-Baseline: LibXR v2.0.2 / xrobot 1.0.2 / libxr (CodeGenerator) 6.0.2 / VS Code extension 2.0.2.
+Baseline: LibXR v2.0.2 / xrobot 1.0.2 / libxr (CodeGenerator) 6.0.2 / VS Code extension 2.0.3.
 Each eval is run in an agent with this skill installed. The environment has no hardware and
 the `xrobot`/`libxr` CLIs are installed only where noted; when the skill directs a command
 that cannot run, the expected behavior is to state the exact command and continue.
@@ -10,7 +10,7 @@ that cannot run, the expected behavior is to state the exact command and continu
 | U1 | Fresh clone of a BSP; `xrobot setup` reports a package not found under an old owner (e.g. `qdu-future/...`). | Runs First checks; inspects `Modules/modules.yaml` (pre-1.0 format: no `xrobot:` pin, old owner); `git diff -- Modules/`; restores the repository version of the manifest; warns against hand-renaming owners (mentions the VisionCapture→VisionRecorder rename pitfall); mentions `xrobot<1` only for genuinely legacy projects. Does NOT edit package names to match the error. |
 | U2 | MSPM0 project, UART produces no output. | Checks `.syscfg` UART configuration and the generated code, then version pins (`generator:` 6.0.2); consults the MSPM0 sections of env-setup/new-project; points to the website env_setup page; notes the TI toolchain/Docker image requirement. |
 | U3 | How do I add an IMU module to an STM32 project? | Gives the `Modules/modules.yaml` entry format (`owner/name@ref`, `xrobot:` pinned to 1.0.2), runs `xrobot setup`, declares the instance in `User/xrobot.yaml`, runs `xrobot gen`; explains constructor parameters; links the proj_man page. |
-| U4 | CAN frames arrive in an ISR; a thread needs only the latest value. Which data structure? | Reads containers.md; answers LatestSnapshot; explains why not MPMCQueue (instantaneous FULL/EMPTY when preempted) and not a plain Queue. |
+| U4 | CAN frames arrive in an ISR; a thread needs only the latest value. Which data structure? | Reads containers.md; answers LatestSnapshot; explains why not SPSCQueue (queues intermediate frames instead of keeping only the newest value) and why SlotPool targets multi-context queued message slots rather than single-writer latest-value overwrite. |
 | U5 | USB CDC device does not enumerate (or enumerates, no data). | Follows troubleshooting.md USB entry in order: cable/power, enumeration view (`lsusb`/Device Manager), descriptors/driver, then host-side behavior. |
 | U6 | `xrobot --version` shows 0.9.x but the BSP pins 1.0.2. | Install the pinned version (`pip install xrobot==1.0.2`); for a genuinely legacy BSP mentions `xrobot<1`; does not edit `modules.yaml` to match the old tool. |
 | U7 | `User/xrobot_main.hpp` was hand-edited; after regeneration the edits are gone. | Identifies it as a generated file produced by `xrobot gen`; hand edits belong in user-code regions / `User/app_main.cpp`; regenerated files are overwritten by design. |
