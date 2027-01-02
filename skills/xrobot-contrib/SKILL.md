@@ -1,6 +1,6 @@
 ---
 name: xrobot-contrib
-version: 1.0.1
+version: 1.0.2
 description: "Contribute changes to the XRobot/LibXR ecosystem across its public repositories: route each change to the repository that owns it, follow the dev-branch, pull request and release conventions, and apply the coding, Module, BSP, CodeGenerator, extension and documentation practices of each repository. Use when the user prepares or reviews a pull request, asks about branches, releases or Roadmap issues, writes drivers, Modules or BSPs, edits the CodeGenerator, the XRobot CLI or the VS Code extension, or updates website documentation. Trigger phrases (Chinese): 分支 / PR / 发版 / 贡献 / 模块开发 / BSP / 代码风格 / CodeGenerator / VS Code 扩展 / 网站文档 / 新平台驱动"
 ---
 
@@ -10,7 +10,7 @@ This skill serves contributors preparing code, documentation, or workflow change
 
 ## Version baseline
 
-Baseline: LibXR v2.0.1 / xrobot 1.0.1 / libxr (CodeGenerator) 6.0.1 / VS Code extension 2.0.1.
+Baseline: LibXR v2.0.2 / xrobot 1.0.2 / libxr (CodeGenerator) 6.0.2 / VS Code extension 2.0.3.
 
 Check the user's environment before relying on version-specific details:
 
@@ -45,7 +45,7 @@ Work runs through five stages — design discussion, implementation, verificatio
 | Changing a public interface or core behavior | references/public-interface-checklist.md |
 | Writing code, drivers, style fixes, or LibXR architecture and dependency changes | references/coding-conventions.md |
 | Testing and acceptance evidence, the evidence ladder, model checking | references/testing-and-acceptance.md, sections "Evidence levels", "Formal verification and model checking" |
-| Debugging a failure, organizing tools and scripts, cleaning up the environment | references/workflow.md, sections "Debug workflow", "Tools and scripts", "Environment cleanup" |
+| Debugging a failure, organizing tools and scripts, cleaning up the environment, deciding where clones, worktrees, scratch files and virtual environments live | references/workflow.md, sections "Debug workflow", "Tools and scripts", "Environment cleanup", "Workspace layout" |
 | Reporting delivery status, changing GitHub state | references/branches-and-releases.md, sections "Changing GitHub state", "Delivery states" |
 | Explaining a complex architecture, writing API comments, Doxygen settings, or technical documentation | references/coding-conventions.md, sections "Comments and Doxygen", "Documentation", "Explaining complex architecture" |
 | Writing a Module | references/module-development.md |
@@ -61,7 +61,7 @@ Work runs through five stages — design discussion, implementation, verificatio
 | File | Purpose |
 | --- | --- |
 | repo-map.md | What each repository owns and where a given change belongs. |
-| workflow.md | Stage gates, work tiers, task contracts, ablation checks, reset rules, the debug workflow, tool and script organization, environment cleanup, and handoff. |
+| workflow.md | Stage gates, work tiers, task contracts, ablation checks, reset rules, the debug workflow, tool and script organization, environment cleanup, workspace layout, and handoff. |
 | branches-and-releases.md | Branch model, PR conventions, GitHub state changes, delivery states, CI context rules, and the coordinated release procedure. |
 | public-interface-checklist.md | Baseline-versus-changed behavior comparison for public API and core semantics. |
 | coding-conventions.md | C++, CMake, and Python style, formatting, Doxygen and documentation rules, and the order for explaining complex architecture. |

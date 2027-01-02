@@ -50,9 +50,9 @@ In Claude Code, run `claude plugin marketplace update xrobot-skills` followed by
 
 ## 版本对应 / Version Compatibility
 
-Skill 内容基于以下版本：LibXR v2.0.1、XRobot 1.0.1、CodeGenerator（PyPI `libxr`）6.0.1、VS Code 扩展 2.0.1。Skill 会先检查环境的实际版本；版本更新后以 `--help` 输出为准。
+Skill 内容基于以下版本：LibXR v2.0.2、XRobot 1.0.2、CodeGenerator（PyPI `libxr`）6.0.2、VS Code 扩展 2.0.3。Skill 会先检查环境的实际版本；版本更新后以 `--help` 输出为准。
 
-The skills are based on: LibXR v2.0.1, XRobot 1.0.1, CodeGenerator (`libxr` on PyPI) 6.0.1, VS Code extension 2.0.1. Each skill checks the installed versions first; after an upgrade, follow the `--help` output.
+The skills are based on: LibXR v2.0.2, XRobot 1.0.2, CodeGenerator (`libxr` on PyPI) 6.0.2, VS Code extension 2.0.3. Each skill checks the installed versions first; after an upgrade, follow the `--help` output.
 
 ## 反馈 / Feedback
 

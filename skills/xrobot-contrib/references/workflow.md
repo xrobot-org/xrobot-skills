@@ -43,6 +43,8 @@ Before code moves, derive the plan from the explicit goal, the actual current be
 - The discussion ledger, append-only and chronological: each correction, each rejected assumption, each open item.
 - The current plan, holding only the conclusions in force: the interface and its return semantics, the owner and its context, status, competing scenarios, a user-compatibility table, accepted and pending decisions, verification requirements, and the implementation scope.
 
+Keep design decisions manageable for the maintainer. Present the smallest viable option first, state the requirement it satisfies and the complexity it adds, and distinguish caller-visible contract choices from implementation mechanisms. Ask one unresolved contract question at a time; summarize the other tradeoffs and recommend a path. Complexity and maintenance burden are valid reasons to reject a proposal even when no separate correctness bug is known. Revise the design before implementation when a maintainer rejects it on those grounds.
+
 Implementation starts once the plan has maintainer agreement in the issue or pull-request discussion and no pending items remain.
 
 ## Ablation checks
@@ -84,7 +86,7 @@ Verification follows references/testing-and-acceptance.md: the eight-level evide
 3. State one falsifiable hypothesis and the smallest test that can reject it.
 4. Run a same-input A/B comparison with one material variable changed.
 5. Edit only after the divergence is localized.
-6. Re-run the product acceptance path: a probe or a synthetic harness serves the diagnosis and never becomes the final proof.
+6. Re-run the product acceptance path: a probe or a synthetic harness serves the diagnosis and does not stand in for final proof.
 
 Retries follow the verification budget: each one changes a material condition or brings new evidence.
 
@@ -106,6 +108,21 @@ Retries follow the verification budget: each one changes a material condition or
 - Restore modified runtime configuration, device state, environment variables, and temporary routing, unless the retained state is an explicit deliverable.
 - Keep rollback material until the new path passes acceptance; the last known-good artifact stays.
 - End with `git status --short --branch`, the relevant process and port checks, and a list of the artifacts kept on purpose.
+
+## Workspace layout
+
+A workspace stays clean when each kind of file has one place before the first file of that kind is created.
+
+- One workspace root holds the clones. Each repository has one canonical clone. A copy of a clone under a name such as `-backup`, `-copy` or `-v2` is not created: the copy and its original drift apart, and unpushed work in either is easy to lose.
+- Experiments and parallel attempts use branches. When two states must exist on disk at once, one `git worktree` per branch lives in a dedicated worktrees directory outside the clones, with a short note beside it (owner, date, purpose). A repository keeps at most three. A worktree is removed after its branch merges or is abandoned, once its unmerged commits are pushed or bundled.
+- Deleting a worktree, or any tree that may contain junctions or symlinks, starts with unlinking them. On Windows a recursive delete follows a junction into its target, and `git worktree remove --force` does the same. Check as well that no link elsewhere points into the tree.
+- Scratch files of a task (captures, logs, one-off scripts, staged downloads) live in one scratch root under a dated task directory, one directory per task, each opening with a short README (purpose, owner, date, status, retention) and separating work files from results. Repositories, the home directory and a drive root stay free of them, and the scratch root holds no loose files. Closing a task records its durable results in the project's knowledge base; what remains is archived with a manifest or deleted after the retention date.
+- Build output is ignored by git and excluded from archives and backups. Where the project's presets allow it, builds go outside the source tree.
+- A Python environment is created from a lock or requirements file kept in the repository, stored outside the clone (with `uv`, through `uv venv <path>` or `UV_PROJECT_ENVIRONMENT`), and is not committed. Large packages do not go into the global interpreter. An environment unused for sixty days is removed and recreated on demand.
+- No commit lives on one machine only. Before a task ends, each branch with unpushed commits is pushed to a remote or written to a `git bundle` in a backup location. A new repository gets a private remote when it is created.
+- Large data and logs live in a data root with a README and a manifest. They are not placed inside a repository and are not copied into the backups of one.
+- Every junction or symlink is recorded with its link, target, reason and a review date. Moving a directory to another disk is a migration, not a cleanup: it needs a manifest and a review date, and the source is removed only after the review confirms the copy.
+- Before a workspace-wide cleanup, list what exists and what links to it, then preserve what exists nowhere else before deleting: bundles for unpushed commits and stashes, patches for real edits, archives for untracked files.
 
 ## Reusable material
 

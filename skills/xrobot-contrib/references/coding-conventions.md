@@ -6,7 +6,7 @@ Reference material: [basic coding](https://xrobot.work/docs/basic_coding), [adva
 
 ## Error codes and assertion strategy
 
-`ErrorCode` (`src/core/libxr_def.hpp`) is an `int8_t`-backed enum class with `PENDING`, `OK`, `FAILED`, `INIT_ERR`, `ARG_ERR`, `STATE_ERR`, `SIZE_ERR`, `CHECK_ERR`, `NOT_SUPPORT`, `NOT_FOUND`, `NO_RESPONSE`, `NO_MEM`, `NO_BUFF`, `TIMEOUT`, `EMPTY`, `FULL`, `BUSY`, `PTR_NULL`, `OUT_OF_RANGE`. Return an error code when the caller can recover; keep normal error return paths recoverable.
+`ErrorCode` (`src/core/libxr_def.hpp`) is an `int8_t`-backed enum class with `PENDING`, `OK`, `FAILED`, `INIT_ERR`, `ARG_ERR`, `STATE_ERR`, `SIZE_ERR`, `CHECK_ERR`, `NOT_SUPPORT`, `NOT_FOUND`, `NO_RESPONSE`, `NO_MEM`, `NO_BUFF`, `TIMEOUT`, `EMPTY`, `FULL`, `BUSY`, `PTR_NULL`, `OUT_OF_RANGE`, `ABORTED`. Return an error code when the caller can recover; keep normal error return paths recoverable.
 
 Three assertion macros with different evaluation behavior:
 
@@ -33,7 +33,7 @@ Details: [ISR/thread boundary](https://xrobot.work/docs/adv_coding/core/adv-codi
 
 - No loop-retry inside an interrupt. In an ISR, drop, defer, or hand off on `FULL`/`EMPTY`: the observed state describes that instant.
 - No callbacks inside a critical section. Keep FIFO/DMA transfers, queue work, `SerializedService` handlers, and user callbacks outside the locked region; protect only the minimal register or flag update.
-- No waiting in the interrupt path. BLOCK operations are task-only; ISR calls pass `in_isr=true` and complete without blocking. Recovery flows that would block return `BUSY` from ISR context.
+- No waiting in the interrupt path. `MakeSync` is task-only; ISR calls pass `in_isr=true` and complete without blocking. Recovery flows that would block return `BUSY` from ISR context.
 - Serialize multi-context progress through the primitives in the next section instead of ad-hoc disable/enable pairs.
 
 ## Concurrency structure contracts
@@ -42,35 +42,34 @@ All structures live in `src/structure/` (plus `src/utils/serialized_service.hpp`
 
 | Structure | Contract | Use when | Avoid when |
 | --- | --- | --- | --- |
-| `MPMCQueue<Payload>` | Bounded MPMC queue; fixed payload, trivially copyable and trivially destructible; byte-block moves, no internal `Payload*`. On a single core, a context preempted between claiming a cell and publishing it leaves transient (spurious) FULL/EMPTY for every other context, so callers must tolerate waiting or retrying later. `Size()` is an approximation under concurrency. | Task/thread producers and consumers that can wait or retry; large capacities; multi-core contention. | Loop-retries in an ISR; callers that treat enqueue success as given; interrupt read/write where a FULL can only drop data — use `SlotPool`; a high-priority RTOS task that spins on FULL/EMPTY — yield before retrying. |
 | `SlotPool<T>` | Fixed-size slots, each with an atomic state machine (`SLOT_FREE`/`SLOT_WRITING`/`SLOT_READY`/`SLOT_READING`, all CAS). `Acquire` returns `FULL` when nothing is free; `Publish` stamps a global publish sequence; `Take` picks the smallest sequence, `EMPTY` when none; `Release` cannot fail. A preempted operation holds only its own slot. Ordering is per-producer; no cross-producer global FIFO. `Acquire`/`Take` are O(N) scans. `Put`/`Get` wrappers require trivially copyable `T`. | A few to a few dozen slots shared between tasks and ISRs; multi-producer multi-consumer with ISR put/get. | NMI context; large pools; strict global FIFO ordering. |
 | `LatestSnapshot<T>` | Three-slot mailbox: one producer `Store`, one serial consumer `LoadLatest`; keeps the latest complete value. Consecutive stores overwrite an unread intermediate without touching the value being copied. `LoadLatest` returns whether a new value arrived. The handover relies on a lock-free `std::atomic<uint32_t>`; a second writer can tear values and corrupt slot ownership. | Freshness-wins consumers: sensor snapshots, setpoints, latest-state reads. | Queueing (older values are dropped by design); multiple producers or consumers; non-copyable `T`. |
 | `ObjectPool<Data>` | Reference-counted fixed slots. `Acquire` returns a move-only writable `Handle`; conversion to copyable read-only `ConstHandle` shares read access; the last release returns the slot. One in-flight `Acquire` per pool (no overlap or reentry; checked in debug builds); final release may run concurrently in tasks or ISRs and requires 32-bit CAS; construction and destruction stay outside ISR. Slots stay constructed for the pool lifetime; release neither destructs nor clears. The reference count tracks lifetime, and data synchronization stays the caller's job. | One buffer handed to one writer and many readers, such as frame publishing with read-only views. | Concurrent `Acquire` from several contexts; relying on release to reset or destroy the payload. |
 | `SPSCQueue<Data>` | Lock-free single-producer/single-consumer byte ring; internal capacity is `capacity + 1` (sentinel slot). Batch operations commit all-or-nothing (`FULL`/`EMPTY`). `ProduceWithWriter`/`ConsumeWithReader` advance only the FIFO prefix the callback wrote or read. `Reset` is a consumer-side discard and lets a concurrent producer continue. | One task/ISR producer facing one consumer, including ISR endpoints. | Multiple producers or consumers. |
 | `SerializedService` | Single-consumer serialization of progress events. `Invoke(events, in_isr, handler)` publishes event bits and the caller that takes the execution bit runs the handler until the drain ends; concurrent triggers coalesce into the active drain. Event bits mean "state needs rechecking" and carry no occurrence count. `Publish` only records bits. The handler throws no exceptions and blocks on no progress guarded by the same service. | Driving ISR/task-shared driver state machines, such as serial RX/TX progress shared between interrupts and tasks. | Counting semantics (how many times an event fired). |
 
-The plain `Queue` family (`basic_queue.hpp`) is a non-lock-free byte-ring FIFO; use it within a single execution context or behind an external lock.
 
 ## ReadPort / WritePort semantics
 
-Full semantics: [RW semantics](https://xrobot.work/docs/adv_coding/core/adv-coding-core-rw-semantics). Headers: `src/core/rw/read_port.hpp`, `write_port.hpp`, `operation.hpp`.
+Full semantics: [RW semantics](https://xrobot.work/docs/adv_coding/core/adv-coding-core-rw-semantics). Headers include `src/core/rw/read_port.hpp`, `write_port.hpp`, `async_request.hpp`, and `make_sync.hpp`.
 
 API shape:
 
-- `port(data, op, in_isr = false)` submits a request. `op` is a `ReadOperation`/`WriteOperation` built from a `Callback&` (CALLBACK), a `Semaphore&` plus timeout (BLOCK), a `std::atomic<OperationPollingStatus>&` (POLLING), or nothing (NONE).
-- Non-BLOCK `OK` means admitted. The backend finishes each operation exactly once through its `Finish` path, possibly later; Pipe-mode writes complete at enqueue. BLOCK `OK` means completed; `TIMEOUT` means detached after the deadline, and a timed-out call returns only after progress stops touching the buffer, so it can exceed the requested timeout.
-- `OperationPollingStatus` is `uint32_t`-backed; the completing side release-stores `DONE`/`ERROR`, and the caller acquire-loads it.
+- `port(data, done, in_isr = false)` submits asynchronously with an optional `Callback<ErrorCode>`. ReadPort returns an `AsyncRequest` whose `SubmitResult()` gives admission status (`Cancel()` cancels a pending read). WritePort returns the admission status directly.
+- `MakeSync` (and aliases `Sync`, `SyncTimed`, `SyncOf`, `SyncTimedOf`) adapts the same operations for task-context waiting. Keep `SyncCore` / `SyncOrderedCore` wrappers alive as member or `static` storage when a timed-out write can still complete later. Synchronous read cancellation settles before the output buffer can be reused.
+- A completion callback can run inline or in the completing context. Keep callback targets alive through settlement and expect reentry. The Pipe write path completes on admission.
+- `SPI` and `I2C` share buses through `Bus`: callers obtain `SPIDevice` / `I2CDevice` via `RegisterDevice(...)`. Full-duplex SPI buffers follow `SPI::HasValidBufferOverlap(read_data, write_data)`.
 
 Return codes:
 
-- `OK` admitted (non-BLOCK) or completed (BLOCK); `FULL` insufficient byte space or request slots, with no side effects on payload, metadata, or callbacks; `BUSY` the producer or request phase is occupied; `TIMEOUT` a timed-out BLOCK; `NOT_SUPPORT` an unbound or unsupported port; `SIZE_ERR` a positive request above queue capacity; `ARG_ERR` invalid arguments.
-- Zero-length reads act as readiness probes and accept a null address; a supported port answers them with `OK`.
+- `OK` means admission for async calls and completion for sync calls. `FULL` means a write was rejected for lack of byte space or request slots, `BUSY` means an admission phase is occupied, and `NOT_SUPPORT` means a port is unavailable. Reads above capacity report `SIZE_ERR`. Rejected requests leave payloads and callbacks untouched.
+- A zero-length read is a readiness probe. It accepts a null address, waits for a nonempty queue, and leaves bytes unconsumed.
 - Partial transfer: reads copy only when the full request is available; writes accept no partial request; Stream appends are all-or-nothing.
 
 Buffer ownership and lifetime:
 
-- WritePort copies payload into its internal ring at admission, so the source buffer is reusable as soon as the call returns. The callback, semaphore, or polling state must stay valid until the operation's completion boundary; a detached (timed-out) request no longer touches its semaphore.
-- ReadPort keeps at most one unsatisfied request; the destination buffer stays valid until completion or cancellation, and through the return of a BLOCK call.
+- WritePort copies payload into its internal ring at admission, so the source buffer is reusable as soon as the call returns. The completion target remains live through the backend's completion boundary.
+- ReadPort keeps at most one unsatisfied request; the destination buffer stays valid through completion, including cancellation.
 - Backend side: `GetReadQueue(in_isr)` / `GetWriteQueue(in_isr)` return scoped views. The read side uses `PushBatch`/`PushWithWriter` plus exactly one `Publish` per scope, including scopes with no data. The write side allows one `PopAll`/`PopWithWriter`/`FailFront` per front. `FailFront` covers a locally detected, unreplayable partial external transfer failure; capacity shortfalls and DMA start failures take the bounded-overload path instead.
 - Backend housekeeping, flush, and interrupt-disarm paths stay out of the public producer admission phase: a write admits without `BUSY` whenever the queue has capacity, so an internal path that consumes the producer phase is a defect even when it completes.
 - A UART with TX enabled is constructed with a positive `tx_queue_size`. Zero selects the Pipe completion-at-enqueue layout; on a normal UART it leaves the write callback bound while the backend is not ready.
@@ -85,7 +84,7 @@ Adapting a new platform:
 
 1. Create `driver/<platform>/` with a `CMakeLists.txt` that globs sources into `xr` and exports the include directory, following an existing platform directory.
 2. Start with `Timebase` (the millisecond tick underpins Timer, sleeps, and timeouts), then `GPIO` and `UART`. Record per-peripheral status in `doc/support.md` using its legend (supported / compile-only / in development / unsupported / hardware-unsupported), and mark which entries carry hardware evidence.
-3. Derive drivers from the shared abstractions: a UART driver holds `ReadPort`/`WritePort` and forwards `Read`/`Write(data, op, in_isr)`; `SetConfig` receives the real call context (`in_isr`).
+3. Derive drivers from the shared abstractions: a UART driver holds `ReadPort`/`WritePort` and forwards `Read`/`Write(data, done, in_isr)`; `SetConfig` receives the real call context (`in_isr`).
 4. RX DMA ring/idle pattern: one ReadQueue scope per observed DMA position change — `PushBatch` with a linear segment or two wrap segments, exactly one `Publish`, and the cursor update before publish reentry. HT/TC/IDLE interrupts are progress hints. RX space shortage is a bounded overload: copy the prefix that fits and advance, with no replay, pause, or error states.
 5. TX DMA pattern: one admitted request per DMA half-buffer; claim, fill, and settle once; the completion interrupt releases or refills the half and leaves already-settled requests untouched.
 6. Keep the interrupt path non-blocking. Callers serialize `SetConfig`/`Read`/`Write`/`Mem*` on one synchronous-bus instance; the driver adds no multi-caller serialization.
@@ -113,7 +112,7 @@ DMA and cache:
 
 - Drivers own cache maintenance on their DMA paths; STM32 keeps helpers in `stm32_dcache.hpp`. USB OTG DMA on STM32 invalidates `hpcd->Setup` in `HAL_PCD_SetupStageCallback`, so the USB path needs no extra PCD MPU or linker relocation.
 - Keep DMA-capable storage aligned to the cache-line size with sizes in whole lines, so two buffers do not share a line. Alignment of generated DMA storage belongs to the generator layer; driver code adds its own maintenance around transfers.
-- HPM drivers call SDK register- and driver-level APIs directly; SDK `board.c` helpers (console pin setup, board pin-init clock ordering) stay at the BSP integration layer. The `driver/hpm/` directory of LibXR v2.0.1 holds the dma, gpio, i2c, power, pwm and timebase drivers; UART, SPI and CAN have no LibXR HPM driver. The HPM errata and controller obligations (FGPIO E00037, MCAN bus-off recovery) are in the Platform contracts section of references/bsp-development.md.
+- HPM drivers call SDK register- and driver-level APIs directly; SDK `board.c` helpers (console pin setup, board pin-init clock ordering) stay at the BSP integration layer. The `driver/hpm/` directory of LibXR v2.0.2 includes DMA, GPIO, hardware ID, I2C, power, PWM, timebase, and USB device drivers. `HPMI2C` takes a cache-line-aligned `dma_buff` staging buffer at construction (sizing the async DMA read limit). `PWM::Polarity` uses `ACTIVE_HIGH` and `ACTIVE_LOW` (active-level duty fraction). Consult the support matrix for coverage by SoC. The HPM errata and controller obligations (FGPIO E00037, MCAN bus-off recovery) are in the Platform contracts section of references/bsp-development.md.
 
 ## C++20 baseline
 
@@ -146,7 +145,7 @@ git diff --check
 - Format the touched files with the pinned versions; run repo-wide checks only for repo-level style or layout changes.
 - The gate is per repository: the tools and versions above are LibXR's, and each other repository's CI names its own formatter and pinned version — read that repository's workflow files before running or claiming a format check there.
 
-CI (`.github/workflows/check.yml`) gates each PR with: a build matrix (Debug-ON, Release-ON and Release-OFF with Unix Makefiles, plus Debug-ON with Ninja, where ON/OFF is `LIBXR_DEV_ASSERT_BUILD`; each with `LIBXR_TEST_BUILD=ON`, then `ctest`), the clang-format job, a doxygen-warnings job (Doxygen 1.12.0 running `tools/check_doxygen_warnings.sh` against `doc/doxygen_warning_baseline.txt` — lower the baseline when a change removes warnings), and the cmake-format job.
+CI (`.github/workflows/check.yml`) gates each PR with: a build matrix (Debug-ON, Release-ON and Release-OFF with Unix Makefiles, plus Debug-ON with Ninja, where ON/OFF is `LIBXR_DEV_ASSERT_BUILD`; each with `LIBXR_TEST_BUILD=ON`, then `ctest`), an architecture-boundary job (`python3 tools/check_architecture.py` against `tools/architecture_baseline.json` — enforces layer boundaries across `src/`, `driver/`, and `system/`; ratchet down when removing legacy entries), the clang-format job, a doxygen-warnings job (Doxygen 1.12.0 running `tools/check_doxygen_warnings.sh` against `doc/doxygen_warning_baseline.txt` — lower the baseline when a change removes warnings), and the cmake-format job.
 
 ## Comments and Doxygen
 

@@ -11,16 +11,16 @@ Both views refresh on changes to `*.ioc`, `*.syscfg`, `app.yaml`, `boards/*/*.hp
 
 ## Installation and requirements
 
-Install "XRobot" from the VS Code Marketplace (https://marketplace.visualstudio.com/items?itemName=XRobot.xrobot), or download the `.vsix` from the repository's GitHub Releases and use "Install from VSIX".
+Install "XRobot" (2.0.3, VS Code 1.90 or newer) from the VS Code Marketplace (https://marketplace.visualstudio.com/items?itemName=XRobot.xrobot), or download the `.vsix` from GitHub Releases and use "Install from VSIX".
 
-- XRobot view: the `xrobot` CLI (1.0 line; the baseline is 1.0.1, and the project's `xrobot:` pin names the version to install) and `git`.
-- LibXR view: the `libxr` CLI (6.0 line; baseline 6.0.1). The pin layout depends entirely on `libxr pins -d . -f json`, so install a libxr release that carries that subcommand — the release pinned by the project (`generator:` in `User/libxr_config.yaml`), e.g. `pipx install libxr==6.0.1`.
+- XRobot view: the `xrobot` CLI (1.0 line; the baseline is 1.0.2, and the project's `xrobot:` pin names the version to install) and `git`.
+- LibXR view: the `libxr` CLI (6.0 line; baseline 6.0.2). The pin layout depends entirely on `libxr pins -d . -f json`, so install a libxr release that carries that subcommand — the release pinned by the project (`generator:` in `User/libxr_config.yaml`), e.g. `pipx install libxr==6.0.2`.
 - Both CLIs are looked up on `PATH`, in pip's per-user script directories, and in the `xrobot.cli.extraPath` setting. When a console script is absent, the extension falls back to running the Python module with the interpreter from `xrobot.cli.pythonPath`.
 - The extension declares `extensionKind: workspace`: under Remote-SSH or in a Dev Container it installs into the workspace and the CLIs run in the remote environment.
 
 ## Commands
 
-Command ids and palette titles from `package.json` (extension 2.0.1). The five marked hidden are excluded from the Command Palette and back the views' own buttons and context menus:
+Command ids and palette titles from `package.json` (extension 2.0.3). The five marked hidden are excluded from the Command Palette and back the views' own buttons and context menus:
 
 | Command id | Palette title | Notes |
 | --- | --- | --- |
@@ -84,5 +84,5 @@ All `xrobot` invocations carry `-C <workspace root>`.
 - A view stays empty: the XRobot view needs a workspace with `Modules/modules.yaml`; the LibXR view needs a recognized project at the workspace root. Then check the CLI lookup (next item).
 - CLI not found: install `xrobot` and `libxr` as their READMEs describe (pipx keeps console scripts on `PATH`); otherwise add the script directory to `xrobot.cli.extraPath` or set `xrobot.cli.pythonPath` for the `python -m` fallback.
 - Generate or pin layout fails on an MSPM0 project: SysConfig is unavailable — set `xrobot.libxr.sysconfigTool` and `xrobot.libxr.mspm0SdkDir`, or build the project once so the SysConfig output under `build*/`, `cmake-build*` or `out` can be reused.
-- Pin layout unavailable: the installed libxr lacks `libxr pins` — upgrade, e.g. `pipx install libxr==6.0.1`.
+- Pin layout unavailable: the installed libxr lacks `libxr pins` — upgrade, e.g. `pipx install libxr==6.0.2`.
 - Opening a pre-1.0 (0.x) BSP: extension 2.0.x targets xrobot 1.0 BSPs. To keep opening a 0.x BSP, install extension 1.0.1 through "Install Specific Version..." in the gear menu of the extension page and turn off "Auto Update" for it.

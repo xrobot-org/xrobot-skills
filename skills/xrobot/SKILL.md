@@ -1,6 +1,6 @@
 ---
 name: xrobot
-version: 1.0.1
+version: 1.0.2
 description: "Work on robot firmware with the XRobot/LibXR ecosystem: set up the environment, create or migrate projects, generate code with the libxr and xrobot CLIs, manage Modules and instances, build, flash, and debug, use the LibXR C++ framework and its data structures, and diagnose errors. Covers STM32 (CubeMX), TI MSPM0 (SysConfig), HPMicro HPM (Pinmux Tool), WCH CH32, ESP32 (ESP-IDF), and Linux host programs. Trigger phrases (Chinese): 搭环境 / 建工程 / 生成代码 / 模块 / 编译烧录 / 报错 / 选数据结构"
 ---
 
@@ -10,7 +10,7 @@ This skill serves robot developers working with XRobot and LibXR: it covers envi
 
 ## Version baseline
 
-Baseline: LibXR v2.0.1 / xrobot 1.0.1 / libxr (CodeGenerator) 6.0.1 / VS Code extension 2.0.1.
+Baseline: LibXR v2.0.2 / xrobot 1.0.2 / libxr (CodeGenerator) 6.0.2 / VS Code extension 2.0.3.
 
 Verify the user's actual versions before relying on version-specific details: `xrobot --version`, `libxr --version`, and `pip show xrobot` / `pip show libxr`. When an installed version differs from this baseline, the `--help` output of the installed tools takes precedence: run `xrobot --help`, `libxr --help`, and the `--help` of each subcommand before quoting flags or defaults.
 

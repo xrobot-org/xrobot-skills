@@ -73,7 +73,7 @@ depends: []
 
 (excerpt.)
 
-The manifest has three keys; XRobot 1.0.1 reads MANIFEST V2 blocks only:
+The manifest has three keys; XRobot 1.0.2 reads MANIFEST V2 blocks only:
 
 - `module_description` — one line describing the module. The established convention is Chinese and English on a single line, separated by ` / `.
 - `depends` — a list of Module requests, written exactly like the entries of a BSP's `Modules/modules.yaml`: `owner/Repo@ref`, or a mapping `{id, ref, context_ref}`. A module that only uses LibXR declares `depends: []`, as BlinkLED does. A module that builds on other modules lists them:
@@ -126,7 +126,8 @@ Rules the generator applies to parameters:
 - A bare name in the configuration (`led: LED`) names a registered object; the generator takes its address for reference and pointer parameters. A quoted value `'&name'` passes the address as written. An unused optional dependency is written `nullptr` in the configuration.
 - Required objects are declared as references; optional objects as pointers.
 - Template parameters are declared separately (`--template` in `xrobot new-module`) and supplied per instance as `template_args`.
-- A module may offer several compliant constructors; the configuration selects one of them. The generated code constructs every instance as a function-local `static` object in `XRobotMain`, in configuration order.
+- A module may offer several compliant constructors; the configuration selects one of them. The generated code constructs every instance as a function-local `static` object in `XRobotMain` (or in aligned static byte storage destroyed in reverse order via `std::destroy_at` when `settings.stoppable: true`), in configuration order.
+- Aggregate/struct field defaults support array dimensions/defaults, member pointers, and nested typed-empty `Inner{}` preservation. Automatic expansion is rejected when a field default initializer references `this` or a non-static sibling member — write explicit field values or `Param{}` in those cases.
 
 Scaffold a new module with:
 
@@ -283,7 +284,7 @@ XRobot's generation model constructs the application statically, and the module 
 A BSP fixes the XRobot tool in the first line of `Modules/modules.yaml`:
 
 ```yaml
-xrobot: 1.0.1
+xrobot: 1.0.2
 modules:
 - xrobot-org/BlinkLED@same-or-dev
 ```
